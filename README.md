@@ -1,6 +1,6 @@
 # bmwdash
 
-A live dashboard for a **BMW E87 118d (N47)** and a **Nissan Qashqai J10 1.5 dCi (K9K)**, running in the browser and talking to the car through an ELM327 OBD-II adapter.
+A live dashboard for a **BMW E87 118d (N47)**, a **Nissan Qashqai J10 1.5 dCi (K9K)** and a **Dacia Duster II 1.0 TCe LPG (H4D)**, running in the browser and talking to the car through an ELM327 OBD-II adapter.
 
 **Open it:** https://jmfreitas.github.io/bmwdash/
 
@@ -10,6 +10,7 @@ Pick your car in the selector at the top. Each car is a **profile**: how to addr
 
 - **BMW E87 118d · N47 (2.0 diesel), 2007–2011** — BMW D-CAN addressing (E-series from 03/2007). N47 DPF identifiers with scales estimated from real readings.
 - **Nissan Qashqai J10 1.5 dCi · K9K, 2007–2013** — ordinary diagnostic CAN ids (engine 7E0 → 7E8). Renault K9K DPF identifiers with Renault's own scales: soot mass, DPF Δ pressure, temperatures, successful/failed regenerations, distance since the last one, oil dilution, and the engine's *combustion mode*, which says directly when it is regenerating. Many early Euro 4 engines (K9K 282, 106 hp) have no DPF: **Check adapter** tells you whether yours reports one.
+- **Dacia Duster II 1.0 TCe LPG · H4D, 2021** — petrol/LPG profile: which fuel is burning, fuel trims per fuel, turbo pressure, misfires, lambda. The engine-module identifiers come from [OBDb](https://github.com/OBDb) (CC BY-SA 4.0), seen on the sister 0.9 TCe; **not yet confirmed on this engine**. *Find this car's LPG signal* compares a snapshot on petrol with one on LPG.
 
 Standard OBD gauges work on most cars.
 

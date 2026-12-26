@@ -98,6 +98,7 @@ details summary{cursor:pointer;color:var(--dim)}
   <select id="car" title="Your car — sets module list and DPF method">
     <option value="e87">BMW E87 118d · N47 (2007–2011)</option>
     <option value="j10">Nissan Qashqai J10 1.5 dCi · K9K (2007–2013)</option>
+    <option value="dus2">Dacia Duster II 1.0 TCe LPG · H4D (2021)</option>
   </select>
   <span id="status" class="pill">Disconnected</span>
   <button id="btnBle" class="primary" title="For BLE / Bluetooth 4.0 adapters (Android, Mac, Windows Chrome)">Connect Bluetooth LE</button>
@@ -117,7 +118,30 @@ details summary{cursor:pointer;color:var(--dim)}
 
   <section class="tiles" id="tilesMain"></section>
 
-  <section class="card">
+  <section class="card" id="secFuel" style="display:none">
+    <div class="row" style="justify-content:space-between">
+      <h3 style="margin:0">Petrol / LPG · engine module</h3>
+      <div class="row"><label class="meta" for="fuelSel">Fuel now</label>
+      <select id="fuelSel" title="Auto uses the signals below. Pick one yourself if the car doesn't report it."><option value="auto">Auto</option><option value="petrol">Petrol (I set it)</option><option value="lpg">LPG (I set it)</option></select>
+      <button id="btnEcuWatch" disabled>Watch engine values</button></div>
+    </div>
+    <div class="regen"><span id="fuelDot" class="dot"></span>
+      <div><div id="fuelTxt" class="regentxt">Unknown</div><div id="fuelWhy" class="meta">Connect to see which fuel the engine is burning.</div></div></div>
+    <div class="tiles" id="ecuTiles" style="margin:12px 0 4px"></div>
+    <div class="meta" id="ecuTilesHint"></div>
+    <div class="meta" style="margin:14px 0 0;text-transform:uppercase;letter-spacing:.08em;font-size:11px">Fuel trims by fuel · this session</div>
+    <div id="trimTable" class="tablewrap"></div>
+    <div class="meta" style="margin:14px 0 0;text-transform:uppercase;letter-spacing:.08em;font-size:11px">Signals behind the fuel verdict</div>
+    <div id="fuelSignals" class="tablewrap"></div>
+    <details style="margin-top:10px"><summary>Find this car's LPG signal (compare petrol and LPG)</summary>
+      <div class="meta" style="margin-top:8px">Parked, engine warm and idling. Take one snapshot on petrol, press the car's LPG button, wait for the change, then take the other. The first one also looks for readable values, which takes a few minutes. What differs is listed below; pick a value that is clearly a switch (such as 0 → 1).</div>
+      <div class="row" style="margin-top:8px"><button id="btnSnapP" disabled>Snapshot on petrol</button><button id="btnSnapL" disabled>Snapshot on LPG</button><button id="btnSnapX">Forget snapshots</button></div>
+      <div id="snapOut" class="tablewrap"></div>
+    </details>
+    <details style="margin-top:10px"><summary>All engine-module values</summary><div id="ecuVals" class="tablewrap"></div></details>
+  </section>
+
+  <section class="card" id="secDpf">
     <div class="row" style="justify-content:space-between">
       <h3 style="margin:0">DPF · particulate filter</h3>
       <div class="row"><button id="btnCal" disabled title="Engine OFF, ignition ON: sets the back-pressure scale so the reading equals barometric pressure">Calibrate (engine off)</button>
@@ -128,6 +152,12 @@ details summary{cursor:pointer;color:var(--dim)}
       <div><div id="regenTxt" class="regentxt">Unknown</div><div id="regenWhy" class="meta">Connect to see regeneration status.</div></div></div>
     <div class="tiles" id="dpfTiles" style="margin:12px 0 4px"></div>
     <div class="meta" id="dpfTilesHint"></div>
+    <details id="pcBox" style="margin-top:12px"><summary>After a DPF cleaning · regeneration drive</summary>
+      <div class="meta" id="pcIntro" style="margin-top:8px"></div>
+      <div class="row" style="margin-top:8px"><button id="btnPcStart" disabled>Start regeneration drive</button><button id="btnPcFaults" disabled>Check DPF fault codes</button><button id="btnPcClear" class="danger" disabled>Clear engine-module faults</button></div>
+      <div id="pcList" class="tablewrap"></div>
+      <div id="pcFaults" class="meta" style="margin-top:6px"></div>
+    </details>
     <div class="meta" style="margin:14px 0 0;text-transform:uppercase;letter-spacing:.08em;font-size:11px">Debug · signals behind the verdict</div>
     <div id="regenSignals" class="tablewrap"></div>
     <div id="regenEvents"></div>
@@ -138,8 +168,8 @@ details summary{cursor:pointer;color:var(--dim)}
 
   <section class="card">
     <div class="row" style="justify-content:space-between"><h3 style="margin:0">Last 60 seconds</h3>
-      <div class="legend"><span><i style="background:var(--accent2)"></i>Speed <b id="lgS"></b></span><span><i style="background:var(--warn)"></i>RPM <b id="lgR"></b></span><span title="0–800 mbar above atmosphere"><i style="background:#ff4d4f"></i>Back pressure <b id="lgB"></b></span><span title="0–800 °C"><i style="background:#b37cff"></i>Exhaust temp <b id="lgE"></b></span></div></div>
-    <div class="meta" style="margin-top:6px">Chart scales: speed 0–200 km/h · RPM 0–5000 · back pressure 0–800 mbar above atmosphere · exhaust temperature 0–800 °C. Back pressure and the engine-module temperature update every ~10 s while “Watch engine DPF values” is on.</div>
+      <div class="legend"><span><i style="background:var(--accent2)"></i>Speed <b id="lgS"></b></span><span><i style="background:var(--warn)"></i>RPM <b id="lgR"></b></span><span><i style="background:#ff4d4f"></i><span id="lgBn">Back pressure</span> <b id="lgB"></b></span><span><i style="background:#b37cff"></i><span id="lgEn">Exhaust temp</span> <b id="lgE"></b></span></div></div>
+    <div class="meta" style="margin-top:6px" id="chartNote"></div>
     <canvas id="chart"></canvas>
   </section>
 
@@ -170,6 +200,8 @@ details summary{cursor:pointer;color:var(--dim)}
     <div class="row" style="margin-top:10px">
       <button id="btnCheck" disabled>Check adapter</button>
       <button id="btnScan" disabled>Scan all modules</button>
+      <button id="btnFind" disabled title="Asks every diagnostic id from 700 to 7DE whether a module is there">Find other modules</button>
+      <button id="btnClrEcu" class="danger" disabled title="Erases the engine module’s stored fault codes (standard clear-fault-memory request)">Clear engine-module faults</button>
       <button id="btnReport">Copy report for Claude</button>
     </div>
     <div id="scan" class="tablewrap"></div>
@@ -228,16 +260,30 @@ const PIDS = {
   '7C':{k:'dpfT',lbl:'DPF inlet temp',u:'°C',f:(a,b,x)=>x.length>=3&&(x[0]&1)?t16(x,1)/10-40:NaN,d:0,warn:v=>v>550},
   '73':{k:'exhP',lbl:'Exhaust pressure',u:'kPa',f:(a,b,x)=>x.length>=3&&(x[0]&1)?t16(x,1)/100:NaN,d:2,slow:1},
   '7A':{k:'dpfDp',lbl:'DPF Δ pressure',u:'kPa',f:(a,b,x)=>x.length>=3&&(x[0]&1)?(t16(x,1)<<16>>16)/100:NaN,d:2,slow:1},
+  // petrol / LPG cars only (only:'petrol' = shown and polled just for profiles with fuel:'petrol')
+  '03':{k:'fsys',f:a=>a,slow:1,only:'petrol'},
+  '51':{k:'fuelType',f:a=>a,slow:1,only:'petrol'},
+  '24':{k:'lamAct',lbl:'Lambda measured',u:'λ',f:(a,b)=>(a*256+b)/32768,d:3,only:'petrol'},
+  '44':{k:'lamCmd',lbl:'Lambda target',u:'λ',f:(a,b)=>(a*256+b)/32768,d:3,slow:1,only:'petrol'},
+  '3C':{k:'catT',lbl:'Catalyst temp',u:'°C',f:(a,b)=>(a*256+b)/10-40,d:0,warn:v=>v>900,bad:v=>v>980,slow:1,only:'petrol'},
+  '62':{k:'tqPct',f:a=>a-125,only:'petrol'},
+  '63':{k:'tqRef',f:(a,b)=>a*256+b,slow:1,only:'petrol'},
+  '70':{k:'boostAct',lbl:'Turbo pressure',u:'bar',f:(a,b,x)=>{ state.boostCmd=x.length>=5&&(x[0]&1)?t16(x,1)/3200:NaN; return x.length>=5&&(x[0]&2)?t16(x,3)/3200:NaN; },d:2,only:'petrol'},
+  '72':{k:'wg',lbl:'Wastegate',u:'%',f:(a,b,x)=>x.length>=3?(x[0]&2?x[2]:x[0]&1?x[1]:NaN)*100/255:NaN,d:0,only:'petrol'},
+  '9D':{k:'fuelGs',f:(a,b)=>(a*256+b)/50,only:'petrol'},
+  'A6':{k:'odo',lbl:'Odometer',u:'km',f:(a,b,x)=>x.length>=4?(t16(x,0)*65536+t16(x,2))/10:NaN,d:0,slow:1,only:'petrol'},
   '8B':{k:'regen8b',f:(a,b,x)=>x.length>=2&&(x[0]&1)?(x[1]&1):NaN,slow:1},
 };
 const EXTRA = [
   {k:'boost',lbl:'Boost',u:'bar',d:2,pid:'0B'},
   {k:'cons',lbl:'Consumption',u:'L/100km',d:1,pid:'5E'},
   {k:'batt',lbl:'Battery (adapter)',u:'V',d:1},
+  {k:'boostCmd',lbl:'Turbo target',u:'bar',d:2,pid:'70',only:'petrol'},
+  {k:'torque',lbl:'Engine torque',u:'Nm',d:0,pid:'62',only:'petrol'},
 ];
 const TILES_MAIN = ['coolant','oil','boost','rail','load','lph','cons','maf','map'];   // under the gauges
 const TILES_DPF  = ['dpfT','egt','dpfDp','exhP'];                                      // standard OBD DPF values, in the DPF panel
-const TILE_ORDER = ['coolant','oil','boost','rail','load','lph','cons','maf','map','dpfT','egt','dpfDp','exhP','iat','amb','ecuV','batt','fuel','throttle','timing','stft','ltft','baro'];
+const TILE_ORDER = ['coolant','oil','boost','rail','load','lph','cons','maf','map','dpfT','egt','dpfDp','exhP','boostAct','boostCmd','wg','torque','lamAct','lamCmd','catT','iat','amb','ecuV','batt','fuel','throttle','timing','stft','ltft','baro','odo'];
 
 // ---------- car profiles ----------
 // Each profile holds what is specific to one car: how to address its modules, which modules to scan,
@@ -248,6 +294,8 @@ const TILE_ORDER = ['coolant','oil','boost','rail','load','lph','cons','maf','ma
 const MOD_E = [[0x12,'DDE · engine'],[0x18,'EGS · automatic gearbox'],[0x29,'DSC · ABS / stability'],[0x01,'MRS · airbags'],[0x40,'CAS · key / immobiliser'],[0x00,'JBE · junction box'],[0x60,'KOMBI · instrument cluster'],[0x72,'FRM · footwell / lights'],[0x78,'IHKA · climate'],[0x02,'SZL · steering column'],[0x63,'Head unit'],[0x64,'PDC · parking sensors']];
 // Nissan J10: request id → reply id (engine 7E0→7E8, body modules 7xx→7xx+20). Typical ids; some depend on equipment.
 const MOD_J10 = [[0x7E0,'ECM · engine (K9K)'],[0x740,'ABS / ESP'],[0x752,'Airbag'],[0x743,'Instrument cluster'],[0x745,'BCM · body'],[0x74D,'IPDM E/R · fuse box'],[0x742,'EPS · power steering'],[0x744,'HVAC · climate'],[0x747,'Audio / navigation']];
+// Duster II: ids seen on Renault/Dacia cars of this generation; not every one is fitted
+const MOD_DUS2 = [[0x7E0,'Injection · engine (H4D)'],[0x740,'ABS / ESP'],[0x752,'Airbag'],[0x743,'Instrument cluster'],[0x745,'BCM · body'],[0x74D,'UPC · fuse box'],[0x742,'EPS · power steering'],[0x744,'Climate']];
 const curCar = ()=>$('car').value;
 const P = ()=>CARS[curCar()];
 const car = P;
@@ -266,6 +314,15 @@ const SCALES={
   mbar0:{f:n=>n-0x8000, u:'mbar', d:0, sign:1},                  // Renault/Nissan: signed, offset 0x8000
   secs: {f:n=>n===0xFFFF?NaN:n/60, u:'min', d:0},                 // FFFF = regenerating, or the ECU gave up
   pct16:{f:n=>n*100/65536, u:'%', d:2},
+  mbar1:{f:n=>n===0xFFFF?NaN:n, u:'mbar', d:0},
+  nm:   {f:n=>n/32-400, u:'Nm', d:0},
+  pct3: {f:n=>n/3, u:'%', d:0},
+  rat:  {f:n=>n/1000, u:'×', d:3},
+  lam:  {f:n=>n/32768, u:'λ', d:3},
+  corr: {f:n=>(n-32768)*100/32768, u:'%', d:1, sign:1},           // centred on 0x8000
+  inj:  {f:n=>n*4/1000, u:'ms', d:2},
+  cnt:  {f:n=>n===0xFFFF?NaN:n, u:'', d:0},                       // FFFF = not available
+  v100: {f:n=>n/100, u:'V', d:2},
 };
 const scaledVal=w=>w&&w.sc&&w.num!=null&&!w.err?SCALES[w.sc].f(w.num):null;
 function fmtScaled(w){ const v=scaledVal(w); if(v==null||isNaN(v)) return ''; const S=SCALES[w.sc];
@@ -313,9 +370,49 @@ const T_J10=[
   {id:'b_oil',  lbl:'Oil dilution',          u:'%',    find:w=>w.role==='oil', judge:v=>({cls:v>4?'bad':v>2.5?'warn':'', sub:'viscosity drop from fuel in oil'})},
 ];
 
+// Renault petrol TCe engine module, service 22. Names and scales from OBDb (github.com/OBDb, CC BY-SA 4.0), which has real
+// replies from the sister 0.9 TCe (H4B). Not confirmed yet on the 1.0 TCe LPG (H4D): refused ones are skipped after the first read.
+// Left out on purpose: 22 F4 23, listed there as "LPG pressure" but it is the mirror of PID 23 (direct-injection rail, 200-250 bar).
+const H4D_IDS=[
+  ['28AE','LPG mode','gas'],
+  ['28AB','Changing petrol → LPG','toLpg'],
+  ['28AD','Changing LPG → petrol','toPetrol'],
+  ['20C8','LPG pressure (scale not confirmed)','lpgP','mbar1'],
+  ['28B1','LPG temperature (0 °C = no sensor)','lpgT','temp'],
+  ['2401','Turbo pressure, absolute','boostAbs','mbar1'],
+  ['2402','Turbo pressure target','boostRef','mbar1'],
+  ['240B','Manifold pressure','man','mbar1'],
+  ['2009','Atmospheric pressure','atm','mbar1'],
+  ['24E5','Wastegate duty','wg','pct3'],
+  ['2004','Engine torque','torque','nm'],
+  ['28C5','Lambda','lambda','lam'],
+  ['2872','Mixture correction','mix','rat'],
+  ['2850','Mixture correction, operating','mixOp','corr'],
+  ['2873','Mixture adaptation','mixAd','corr'],
+  ['2804','Injection duration','inj','inj'],
+  ['2874','Misfires, total','mis','cnt'],
+  ['2841','Misfires, cylinder 1','mis1','cnt'],
+  ['2842','Misfires, cylinder 2','mis2','cnt'],
+  ['2843','Misfires, cylinder 3','mis3','cnt'],
+  ['2847','Knock, cylinder 1'],['2848','Knock, cylinder 2'],['2849','Knock, cylinder 3'],
+  ['2001','Coolant temperature','cool','temp'],
+  ['2007','Oil temperature, estimated','oilT','temp'],
+  ['2005','Engine-module supply',null,'v100'],
+  ['2006','Odometer (engine module)','odo','km'],
+];
+const T_DUS2=[
+  {id:'b_lpgP', lbl:'LPG pressure',        u:'mbar', find:w=>w.role==='lpgP', sub:'scale not confirmed'},
+  {id:'b_lpgT', lbl:'LPG temperature',     u:'°C',   find:w=>w.role==='lpgT', judge:v=>({cls:'',sub:Math.abs(v)<0.3?'0 °C usually means no sensor':''})},
+  {id:'b_boost',lbl:'Turbo sensor (ECM)',  u:'mbar', find:w=>w.role==='boostAbs', judge:(v,get)=>{ const r=get('boostRef'); return {cls:'',sub:r!=null&&!isNaN(r)?`target ${Math.round(r)} · absolute`:'absolute'}; }},
+  {id:'b_adapt',lbl:'Mixture adaptation',  u:'%',    find:w=>w.role==='mixAd', sign:1, judge:v=>({cls:Math.abs(v)>20?'bad':Math.abs(v)>10?'warn':'',sub:'learnt correction'})},
+  {id:'b_inj',  lbl:'Injection duration',  u:'ms',   find:w=>w.role==='inj', d:2},
+  {id:'b_mis',  lbl:'Misfires',            u:'',     find:w=>w.role==='mis', judge:(v,get)=>{ const c=[1,2,3].map(i=>get('mis'+i)), ok=c.every(x=>x!=null&&!isNaN(x)); return {cls:v>0?'warn':'',sub:ok?`cyl 1/2/3: ${c.join(' / ')}`:'total counter'}; }},
+];
+
 const CARS = {
   e87:{ title:'118d OBD Dash', brand:'BMW', ecuName:'DDE', search:'BMW 118d', addr:'bmw', ecu:0x12, mods:MOD_E, csv:'bmw',
     dpf:N47_DPF, req:id=>[0x2C,0x10,parseInt(id.slice(0,2),16),parseInt(id.slice(2),16)], tiles:T_E87, learnStatus:true, calBackp:true,
+    clear:[[0x14,0xFF,0xFF],[0x14,0xFF,0xFF,0xFF]], postClean:{codes:['480A','481A']},
     probes:[[0x3E,0x00],[0x1A,0x80],[0x3E,0x01]], sweep:['4000','40FF'],
     xTitle:'Expert · BMW direct access (read-only)', xIntro:'Talks to individual modules with BMW addressing. Only read requests are allowed. Live gauges pause while these run.',
     xHelp:'Leave Module empty to send a plain AT or OBD command. Allowed module requests: 22, 21, 1A (read data), 19, 18 (read faults), 2C 10 (BMW measurement read), 3E.',
@@ -324,6 +421,7 @@ const CARS = {
     refused:'The engine module refused these identifiers — check the car selection at the top.' },
   j10:{ title:'Qashqai OBD Dash', brand:'Nissan', ecuName:'ECM', search:'Nissan Qashqai 1.5 dCi', addr:'std', ecu:0x7E0, mods:MOD_J10, csv:'ecm',
     dpf:K9K_DPF, req:id=>[0x22,parseInt(id.slice(0,2),16),parseInt(id.slice(2),16)], tiles:T_J10, modes:K9K_MODES, regenModes:[2,3,4],
+    clear:[[0x14,0xFF,0x00],[0x14,0xFF,0xFF],[0x14,0xFF,0xFF,0xFF]],
     derived:[{label:'Distance since last regen',role:'dist',sc:'km',calc:g=>g('odo')!=null&&g('lastKm')!=null&&g('lastKm')>0?g('odo')-g('lastKm'):null}],
     probes:[[0x3E,0x00],[0x1A,0x80],[0x10,0x81]], sweep:['01','FF'], session:[0x10,0xC0],
     xTitle:'Expert · Nissan direct access (read-only)', xIntro:'Talks to individual modules on their own diagnostic CAN ids (engine 7E0 → 7E8). Only read requests are allowed. Live gauges pause while these run.',
@@ -331,7 +429,21 @@ const CARS = {
     xPh:'Module, e.g. 7E0', xReqPh:'Request, e.g. 21 01 or ATRV',
     dpfNote:'Renault K9K identifiers from community CAN logs of a Qashqai J10 (parameter codes in brackets). Scales are Renault’s: soot 0.01 g, temperatures 0.1 K, pressures in mbar with a 0x8000 offset. “Since last regen” = engine-module odometer − odometer at the last successful regeneration.',
     refused:'The engine module refused these identifiers. If it says “service not supported”, it is an older KWP2000 engine module (Euro 4 era) that gives its data in “21 xx” blocks instead — run “Check adapter” to list them. If it says “unknown identifier”, the engine most likely has no DPF.' },
+  dus2:{ title:'Duster OBD Dash', brand:'Dacia', ecuName:'ECM', search:'Dacia Duster 1.0 TCe GPL', addr:'std', ecu:0x7E0, mods:MOD_DUS2, csv:'ecm', fuel:'petrol',
+    rpmMax:7000, rpmRed:6000, chart:{r:7000, bn:'Boost', bMax:1500, en:'Catalyst temp', eMax:1000,
+      note:'Chart scales: speed 0–200 km/h · RPM 0–7000 · boost 0–1500 mbar above atmosphere · catalyst temperature 0–1000 °C (if the car reports it).'},
+    dpf:H4D_IDS, req:id=>[0x22,parseInt(id.slice(0,2),16),parseInt(id.slice(2),16)], tiles:T_DUS2,
+    clear:[[0x14,0xFF,0xFF,0xFF],[0x14,0xFF,0x00]],
+    probes:[[0x3E,0x00],[0x22,0xF1,0x90],[0x10,0x01]], sweep:['2000','20FF'], session:[0x10,0x03], snapRanges:[[0x2000,0x20FF],[0x2400,0x25FF],[0x2800,0x28FF]],
+    xTitle:'Expert · Dacia direct access (read-only)', xIntro:'Talks to individual modules on their own diagnostic CAN ids (engine 7E0 → 7E8). Only read requests are allowed. Live gauges pause while these run.',
+    xHelp:'Leave Module empty to send a plain AT or OBD command. Module is the request id, e.g. 7E0 (engine), 743 (cluster). Allowed module requests: 22, 21, 1A (read data), 19, 18, 17 (read faults), 3E. A diagnostic session (10 03) is opened automatically when a module asks for one.',
+    xPh:'Module, e.g. 7E0', xReqPh:'Request, e.g. 22 28 AE or ATRV',
+    dpfNote:'Identifiers and scales from OBDb (CC BY-SA 4.0), seen on the sister 0.9 TCe engine; not confirmed yet on the 1.0 TCe LPG. Compare them with the standard gauges before trusting them.',
+    refused:'The engine module refused these identifiers, so this engine uses other ones. Standard OBD still works. Run “Check adapter”, then “Copy report for Claude”.' },
 };
+const pidOn = p=>supported.has(p) && (!PIDS[p].only || PIDS[p].only===P().fuel);
+const DEF_CHART={r:5000,bn:'Back pressure',bMax:800,en:'Exhaust temp',eMax:800,note:'Chart scales: speed 0–200 km/h · RPM 0–5000 · back pressure 0–800 mbar above atmosphere · exhaust temperature 0–800 °C. Back pressure and the engine-module temperature update every ~10 s while “Watch engine DPF values” is on.'};
+const chartCfg = ()=>P().chart||DEF_CHART;
 const ecuReq = id=>P().req(id);
 const fmtAddr = a=>a>0xFF?a.toString(16).toUpperCase():hx(a);
 const rxOf = a=>a===0x7DF?0x7E8:a>=0x7E0&&a<=0x7E7?a+8:a+0x20;     // std profiles: reply id
@@ -341,8 +453,11 @@ function applyProfile(){
   $('xTitle').textContent=p.xTitle; $('xIntro').textContent=p.xIntro; $('xHelp').textContent=p.xHelp;
   $('xTarget').placeholder=p.xPh; $('xReq').placeholder=p.xReqPh;
   $('swFrom').value=p.sweep[0]; $('swTo').value=p.sweep[1];
-  $('btnCal').style.display=p.calBackp?'':'none'; $('btnIdle').style.display=p.learnStatus?'':'none';
-  bmwChecked=false; lastCra=null; lastSh=null;
+  $('btnCal').style.display=p.calBackp?'':'none'; $('btnIdle').style.display=p.learnStatus?'':'none'; $('pcBox').style.display=p.postClean?'':'none'; pcFaultInfo=null;
+  $('secFuel').style.display=p.fuel?'':'none'; $('secDpf').style.display=p.fuel?'none':''; $('btnFind').style.display=p.addr==='std'?'':'none';
+  const c=chartCfg(); $('lgBn').textContent=c.bn; $('lgEn').textContent=c.en; $('chartNote').textContent=c.note;
+  gRpm=makeGauge($('gRpm'),p.rpmMax||6000,p.rpmMax?p.rpmMax/500:12,'rpm · ×1000 on dial',p.rpmRed||4500);
+  bmwChecked=false; lastCra=null; lastSh=null; fuelNow=null; hist=[];
   buildDpfTiles(); resetBmwWatch(); $('scan').innerHTML='';
 }
 try{ const c=localStorage.getItem('obdCar'); if(c&&CARS[c]) $('car').value=c; }catch(e){}
@@ -374,15 +489,17 @@ function makeGauge(el,max,ticks,unit,redFrom){
     el.querySelector('.fg').setAttribute('stroke-dasharray', `${Math.max(0,Math.min(100,(v||0)/max*100))} 100`);}};
 }
 const gSpeed = makeGauge($('gSpeed'),240,12,'km/h');
-const gRpm = makeGauge($('gRpm'),6000,12,'rpm · ×1000 on dial',4500);
+let gRpm = makeGauge($('gRpm'),6000,12,'rpm · ×1000 on dial',4500);
 
 const tileDefs = {}; Object.entries(PIDS).forEach(([p,d])=>d.lbl&&(tileDefs[d.k]={...d,pid:p})); EXTRA.forEach(e=>tileDefs[e.k]=e);
 const tileHtml=(id,lbl,u)=>`<div class="tile na" id="t_${id}"><div class="lbl">${lbl}</div><div class="v">—<small>${u}</small></div></div>`;
 // DPF values read from the engine module (profile tiles), shown first in the DPF panel
 $('tilesMain').innerHTML = TILES_MAIN.map(k=>tileHtml(k,tileDefs[k].lbl,tileDefs[k].u)).join('');
 function buildDpfTiles(){
+  if(P().fuel){ $('dpfTiles').innerHTML=''; $('ecuTiles').innerHTML=P().tiles.map(t=>tileHtml(t.id,t.lbl,t.u)).join(''); hideUnsupported(); return; }
+  $('ecuTiles').innerHTML='';
   $('dpfTiles').innerHTML = P().tiles.map(t=>tileHtml(t.id,t.lbl,t.u)).join('') + TILES_DPF.map(k=>tileHtml(k,tileDefs[k].lbl,tileDefs[k].u)).join('');
-  if(supported.size) hideUnsupported();
+  hideUnsupported();
 }
 $('tiles').innerHTML     = TILE_ORDER.filter(k=>!TILES_MAIN.includes(k)&&!TILES_DPF.includes(k)).map(k=>tileHtml(k,tileDefs[k].lbl,tileDefs[k].u)).join('');
 const wVal=w=>!w||w.err||w.num==null?null:w.sc?scaledVal(w):w.num;          // scaled number, or the raw count
@@ -394,10 +511,10 @@ function setBmwTiles(){
     if(v==null||isNaN(v)){ el.className='tile na'; el.querySelector('.v').innerHTML=`—<small>${t.u}</small>`; el.title=w&&w.err?w.err:''; continue; }
     const j=t.judge?t.judge(v,get):null; let cls='tile'+(j&&j.cls?' '+j.cls:''), sub=j&&j.sub!=null?j.sub:t.sub||'';
     el.className=cls;
-    el.querySelector('.v').innerHTML=`${t.sign&&v>0?'+':''}${v.toLocaleString(undefined,{maximumFractionDigits:t.u==='g'||t.u==='%'?1:0})}<small>${t.u}</small>`+(sub?`<div class="sub">${sub}</div>`:'');
+    el.querySelector('.v').innerHTML=`${t.sign&&v>0?'+':''}${v.toLocaleString(undefined,{maximumFractionDigits:t.d??(t.u==='g'||t.u==='%'?1:0)})}<small>${t.u}</small>`+(sub?`<div class="sub">${sub}</div>`:'');
     el.title=w.calc?'calculated':`raw ${w.num}${P().addr==='bmw'&&w.sc?' · estimated scale':''}`;
   }
-  $('dpfTilesHint').textContent = !running ? '' : !bmw.list.length ? 'Press “Watch engine DPF values” to fill these in from the engine module.' : '';
+  $(P().fuel?'ecuTilesHint':'dpfTilesHint').textContent = !running ? '' : !bmw.list.length ? `Press “${watchLabel()}” to fill these in from the engine module.` : '';
 }
 function setTile(k,v){
   const el=$('t_'+k), d=tileDefs[k]; if(!el) return;
@@ -405,7 +522,10 @@ function setTile(k,v){
   el.className='tile'+(d.bad&&d.bad(v)?' bad':d.warn&&d.warn(v)?' warn':'');
   el.querySelector('.v').innerHTML=`${v.toFixed(d.d)}<small>${d.u}</small>`;
 }
-function hideUnsupported(){ TILE_ORDER.forEach(k=>{ const p=tileDefs[k].pid, el=$('t_'+k); if(el) el.style.display = p&&!supported.has(p)?'none':''; }); }
+function hideUnsupported(){ TILE_ORDER.forEach(k=>{ const d=tileDefs[k], el=$('t_'+k); if(!el) return;
+  const alt=k==='lph'||k==='cons'?'9D':null, wrong=d.only&&d.only!==P().fuel;
+  el.style.display = wrong || supported.size&&d.pid&&!supported.has(d.pid)&&!(alt&&pidOn(alt)) ? 'none':''; }); }
+const watchLabel=()=>P().fuel?'Watch engine values':'Watch engine DPF values';
 
 function setStatus(t,cls){ const s=$('status'); s.textContent=t; s.className='pill '+(cls||''); }
 function log(dir,txt){ const l=$('log'); l.textContent += (dir+' '+txt.replace(/\r/g,'⏎')+'\n'); if(l.textContent.length>20000) l.textContent=l.textContent.slice(-15000); l.scrollTop=l.scrollHeight; }
@@ -486,11 +606,16 @@ function demoTransport(){
     const thr=Math.max(0,Math.min(100,20+40*Math.cos(s/12)+10*Math.sin(s/1.3)));
     return {speed,rpm,thr,on,load:thr*0.8+10,maf:rpm*(thr+25)/1400,map:100+thr*1.3,cool:Math.min(88,40+s*2),
       lph:speed<2?(on?1.2:0.7):0.8+thr*0.11+(on?1.1:0),rail:300+thr*14,dpfT:on?585+Math.random()*25:180+speed*2.2,dp:2+speed/30};};
+  // Simulated Duster 1.0 TCe LPG: starts on petrol, on LPG from 0:30 to 1:30 of every 2 minutes
+  const lpgOn=()=>{ const c=secs()%120; return c>=30&&c<90; };
+  const simP=()=>{ const s=secs(), v=sim(), idle=s%60<18, speed=idle?0:v.speed, rpm=idle?850:Math.min(5500,1000+speed*(speed<30?70:speed<60?42:26)), lpg=lpgOn();
+    const boost=idle?1.0:1+v.thr/100*0.9; return {...v,speed,rpm,lpg,boost,cool:Math.min(90,60+s*2),mapP:idle?33:Math.min(190,35+v.thr*1.5),gs:idle?0.17:0.3+v.thr*0.035}; };
   const h=(n,b=1)=>{n=Math.max(0,Math.round(n)); return b===2?[(n>>8)&255,n&255].map(hx).join(' '):hx(n&255);};
-  const sup=Object.keys(PIDS).filter(p=>!['8B','0E','06','07','5C','7A'].includes(p));
+  const sup=P().fuel ? ['03','04','05','06','07','0B','0C','0D','0E','0F','11','24','2F','33','3C','42','44','46','51','5C','62','63','70','72','9D','A6']
+    : Object.keys(PIDS).filter(p=>!PIDS[p].only&&!['8B','0E','06','07','5C','7A'].includes(p));
   const mask=base=>{ let m=0n; for(let i=1;i<=32;i++){ const p=hx(base+i); if(sup.includes(p)||(i===32&&base<0xA0)) m|=1n<<BigInt(32-i);} return m.toString(16).padStart(8,'0').match(/../g).join(' ');};
   let dHdr='7DF', dPend=[], dCaf=true, dCea=null, dEcho=true, dH1=false;
-  const MODS={'12':[[0x4B,0x93,0x24]],'18':[],'29':[[0x5E,0x20,0x24]],'40':[],'60':[[0x93,0x0B,0x20]],'72':[],'00':[]};  // E-series: 2-byte code + status
+  const MODS={'12':[[0x48,0x0A,0x61],[0x48,0x1A,0x61],[0x4B,0x93,0x24]],'18':[],'29':[[0x5E,0x20,0x24]],'40':[],'60':[[0x93,0x0B,0x20]],'72':[],'00':[]};  // E-series: 2-byte code + status
   const demoUds=cmd=>{ const A=cmd.slice(0,2), b=bytesOf(cmd.slice(2)), dtcs=MODS[A]; if(!dtcs) return 'NO DATA';
     const id='6'+A+'F1', H=a=>a.map(hx).join('');
     if(b[0]===0x30){ const r=dPend.join('\r'); dPend=[]; return r||'NO DATA'; }
@@ -499,6 +624,7 @@ function demoTransport(){
     else if(q[0]===0x1A&&q[1]===0x90&&A==='12') p=[0x5A,0x90,...[...'WBAUF31070PZ12345'].map(ch=>ch.charCodeAt(0))];
     else if(q[0]===0x19) p=[0x7F,0x19,0x11];                       // E-series: no UDS fault service
     else if(q[0]===0x18) p=[0x58,dtcs.length,...dtcs.flat()];
+    else if(q[0]===0x14&&q.length===3&&q[1]===0xFF) { dtcs.length=0; p=[0x54,0xFF,0xFF]; }
     else if(q[0]===0x2C&&q[1]===0x10&&A==='12'){
       const sinceEnd=c>=130?c-130:c+110, k=hx(q[2])+hx(q[3]);
       const vals={'05AA':on?4:0,'0404':(on||c>30&&c<=40)?1:0,'03EA':Math.round((on?18-(c-40)/90*15:3+sinceEnd/150*15)*100),'03E9':2350,
@@ -513,15 +639,27 @@ function demoTransport(){
     return id+H([0x10|(p.length>>8),p.length&255,...p.slice(0,5)]); };
   // Simulated Nissan Qashqai J10 1.5 dCi (K9K with DPF) on ordinary diagnostic ids, KWP-style fault reads
   const nSes={}, NIS={'7E0':[],'740':[[0x51,0x30,0x08]],'745':[],'743':[],'752':[]};
+  const DUS={'7E0':[[0x01,0x71,0x00,0x08]],'740':[],'743':[],'745':[],'752':[],'74D':[],'742':[]};
+  const demoDus=(tx,q)=>{ const v=simP(), k=hx(q[1])+hx(q[2]||0), B2=n=>[(n>>8)&255,n&255], T=x=>B2(Math.round((x+273.15)*10));
+    if(q[0]===0x3E) return [0x7E,0]; if(q[0]===0x10) return [0x50,q[1],0,0x32,1,0xF4];
+    if(q[0]===0x19) return [0x59,2,0xFF,...DUS[tx].flat()];
+    if(q[0]===0x14) { DUS[tx].length=0; return [0x54]; }
+    if(q[0]!==0x22) return [0x7F,q[0],0x11];
+    const vals=tx!=='7E0'?{}:{'28AE':[v.lpg?1:0],'28AB':[0],'28AD':[0],'2412':[v.lpg?0x22:0x11],'20C8':B2(v.lpg?1750:1013),'28B1':T(v.lpg?48:0),'2401':B2(v.boost*1000),'2402':B2(v.boost*1000+12),'240B':B2(v.mapP*10),'2009':B2(1010),
+      '24E5':[v.thr],'2004':B2((v.thr*1.5+405)*32),'28C5':B2(32768),'2872':B2(1000),'2850':B2(32768+(v.lpg?2900:300)),'2873':B2(32768+(v.lpg?2100:-250)),'2804':[0,...B2(v.rpm<900?460:900+v.thr*20)],
+      '2874':B2(3),'2841':B2(0),'2842':B2(3),'2843':B2(0),'2001':T(v.cool),'2007':T(v.cool+4),'2005':B2(1410),'2006':[1,0x20,0x40],'F190':[...'UU1HJD00000000000'].map(ch=>ch.charCodeAt(0))};
+    return k in vals ? [0x62,q[1],q[2],...vals[k]] : [0x7F,0x22,0x31]; };
   const demoNis=(tx,q)=>{ const rx=rxOf(parseInt(tx,16)).toString(16).toUpperCase(), s=secs(), c=s%240, on=regenOn(), v=sim(); let p;
     const sinceEnd=c>=130?c-130:c+110, lastEnd=s-sinceEnd, odo=n=>187400+Math.floor(n/2);
     const inSes=nSes[tx]&&s-nSes[tx]<5;                          // like the real car: some services need 10 C0 first
-    if(q[0]===0x10&&q[1]===0xC0){ nSes[tx]=s; p=[0x50,0xC0]; }
+    if(P().fuel) p=demoDus(tx,q);
+    else if(q[0]===0x10&&q[1]===0xC0){ nSes[tx]=s; p=[0x50,0xC0]; }
     else if(q[0]===0x10) p=[0x50,q[1]];
     else if(q[0]===0x3E) p=inSes?[0x7E]:[0x7F,0x3E,0x80];
     else if(q[0]===0x1A) p=[0x7F,q[0],0x12];
     else if(q[0]===0x19||q[0]===0x18) p=[0x7F,q[0],0x11];
     else if(q[0]===0x17) p=inSes?[0x57,NIS[tx].length,...NIS[tx].flat()]:[0x7F,0x17,0x80];
+    else if(q[0]===0x14) p=!inSes?[0x7F,0x14,0x80]:q.length===3&&q[2]===0x00?(NIS[tx].length=0,[0x54,0xFF,0x00]):[0x7F,0x14,0x12];
     else if(q[0]===0x21&&tx==='7E0') p=!inSes?[0x7F,0x21,0x80]:q[1]===0x80?[0x61,0x80,...[...'8200911560 SID301'].map(ch=>ch.charCodeAt(0))]
       :[0x01,0x02,0x03,0xA0].includes(q[1])?[0x61,q[1],...Array.from({length:q[1]===0xA0?4:14},(_,i)=>(q[1]*17+i*31+Math.round(v.rpm/50))&255)]:[0x7F,0x21,0x12];
     else if(q[0]===0x22&&tx==='7E0'){ const k=hx(q[1])+hx(q[2]), B2=n=>[(n>>8)&255,n&255], B3=n=>[(n>>16)&255,(n>>8)&255,n&255];
@@ -545,7 +683,8 @@ function demoTransport(){
       if(cmd.startsWith('ATCAF')) dCaf=cmd.slice(5)==='1';
       if(cmd.startsWith('ATCEA')) dCea=cmd.slice(5)||null;
       if(!dCaf && dHdr!=='6F1' && /^[0-9A-F]{16}$/.test(cmd)) cmd=cmd.slice(2,2+2*parseInt(cmd.slice(0,2),16));   // raw OBD frame → plain request
-      if(dHdr in NIS && dCaf && /^([0-9A-F]{2})+$/.test(cmd) && !/^0[1-9A]/.test(cmd)){
+      if(P().addr==='std' && /^7(?!DF)/.test(dHdr) && !(dHdr in (P().fuel?DUS:NIS)) && /^([0-9A-F]{2})+$/.test(cmd)){ setTimeout(()=>t.onData&&t.onData(echo+'NO DATA\r\r>'),5); return; }
+      if(dHdr in (P().fuel?DUS:NIS) && dCaf && /^([0-9A-F]{2})+$/.test(cmd) && !/^0[1-9A]/.test(cmd)){
         const out=demoNis(dHdr,bytesOf(cmd)); setTimeout(()=>t.onData&&t.onData(echo+out+'\r\r>'),40); return; }
       if(dHdr==='6F1' && /^([0-9A-F]{2})+$/.test(cmd)){
         let out;
@@ -558,8 +697,14 @@ function demoTransport(){
       else if(cmd==='ATDPN') r='A6';
       else if(['0100','0120','0140','0160','0180','01A0'].includes(cmd)) r='41 '+cmd.slice(2)+' '+mask(parseInt(cmd.slice(2),16));
       else if(cmd==='0902') r='NO DATA';
-      else if(cmd==='03') r='43 01 04 01 00 00 00';
+      else if(cmd==='03') r=P().fuel?'43 01 01 71 00 00 00':'43 01 04 01 00 00 00';
+      else if(cmd==='07') r=P().fuel?'47 01 03 02':'47 00';
       else if(cmd==='04') r='44';
+      else if(P().fuel&&cmd.startsWith('01')){ const p=cmd.slice(2), v=simP(), m={
+        '03':'02 00','04':h(v.load*2.55),'05':h(v.cool+40),'06':h(128+(v.lpg?4:1)*1.28+Math.random()*3-1.5),'07':h(128+(v.lpg?8:-1)*1.28),'0B':h(v.mapP),'0C':h(v.rpm*4,2),'0D':h(v.speed),'0E':h((18+64)*2),'0F':h(70),'11':h(v.thr*2.55),
+        '24':h(32768+Math.random()*800-400,2)+' 80 00','2F':h(140),'33':h(101),'3C':h((620+v.thr*2+40)*10,2),'42':h(14100,2),'44':'80 00','46':h(55),'51':h(v.lpg?12:9),'5C':h(v.cool+44),
+        '62':h(125+v.thr*0.9),'63':'00 A0','70':'03 '+h((v.boost+0.01)*3200,2)+' '+h(v.boost*3200,2)+' 00 00 00 00 00','72':'03 '+h(v.thr*2)+' '+h(v.thr*2)+' 00 00','9D':h(v.gs*50,2)+' 00 00','A6':h(12,2)+' '+h(21000,2)};
+        r=m[p]?`41 ${p} ${m[p]}`:'NO DATA'; }
       else if(cmd.startsWith('01')){ const p=cmd.slice(2), m={
         '0C':h(v.rpm*4,2),'0D':h(v.speed),'05':h(v.cool+40),'0F':h(28+40),'46':h(17+40),'11':h(v.thr*2.55),
         '04':h(v.load*2.55),'10':h(v.maf*100,2),'0B':h(v.map),'33':h(101),'42':h(13950,2),'2F':h(158),
@@ -616,7 +761,7 @@ async function init(){
     if(!supported.has(hx(base+0x20))) break;
     base+=0x20;
   }
-  const dpm=(await elm.send('ATDPN')).trim().match(/A?([0-9A-C])\s*$/i), dp=dpm?dpm[1].toUpperCase():'?'; isCan=/^[6-9AB]$/.test(dp);
+  const dpm=(await elm.send('ATDPN')).trim().match(/A?([0-9A-C])\s*$/i), dp=dpm?dpm[1].toUpperCase():'?'; isCan=/^[6-9AB]$/.test(dp); ext29=!!P().fuel&&/^[79]$/.test(dp);
   const protoName={1:'J1850 PWM',2:'J1850 VPW',3:'ISO 9141-2',4:'KWP2000 5-baud',5:'KWP2000 fast',6:'CAN 11-bit 500k',7:'CAN 29-bit 500k',8:'CAN 11-bit 250k',9:'CAN 29-bit 250k'}[dp]||dp;
   let vin='—'; try{ const m=messages(await elm.send('0902',5000)).find(x=>x.startsWith('4902'));
     if(m){ vin=String.fromCharCode(...bytesOf(m.slice(4)).filter(b=>b>=48&&b<=90)).slice(-17)||'—'; } }catch(e){}
@@ -626,22 +771,26 @@ async function init(){
 
 // ---------- Poll loop ----------
 async function loop(){
-  const fast=Object.entries(PIDS).filter(([p,d])=>!d.slow&&supported.has(p)).map(([p])=>p);
-  const slow=Object.entries(PIDS).filter(([p,d])=>d.slow&&supported.has(p)).map(([p])=>p);
   let cycle=0, si=0, last=performance.now(), rate=0;
   while(running){
+    const act=Object.entries(PIDS).filter(([p])=>pidOn(p)), fast=act.filter(([,d])=>!d.slow).map(([p])=>p), slow=act.filter(([,d])=>d.slow).map(([p])=>p);
+    if(!act.length) await sleep(200);
     const list=[...fast]; if(slow.length) list.push(slow[si++%slow.length]);
     for(const p of list){ if(!running) return;
       while(expert&&running){ await sleep(100); last=performance.now(); }
       if(!running) return;
       const b=pidBytes(await elm.send('01'+p),p); if(b&&b.length){ state[PIDS[p].k]=PIDS[p].f(b[0],b[1]||0,b); stateTs[PIDS[p].k]=Date.now(); } }
     if(cycle%15===0 && !expert){ const v=parseFloat(await elm.send('ATRV')); if(!isNaN(v)) state.batt=v; }
-    derive(); render(); cycle++;
+    derive(); accTrims(); render(); cycle++;
     const now=performance.now(); rate=rate*0.8+0.2*(1000/(now-last)); last=now; $('hz').textContent=rate.toFixed(1)+' updates/s';
   }
 }
 function derive(){
   state.boost = state.map!=null ? (state.map-(state.baro??101))/100 : null;
+  if(P().fuel){
+    state.torque = state.tqPct!=null&&state.tqRef>0 ? state.tqPct*state.tqRef/100 : null;
+    if(state.fuelGs!=null) state.lph = state.fuelGs*3600/(fuelNow==='lpg'?540:745);      // g/s → litres: LPG ≈ 540 g/L, petrol ≈ 745 g/L
+  }
   state.cons = state.lph!=null && !isNaN(state.lph) && state.speed>3 ? state.lph/state.speed*100 : null;
 }
 function render(){
@@ -650,10 +799,11 @@ function render(){
   const t=Date.now(), fin=v=>v!=null&&!isNaN(v);
   // back pressure: engine-module value (BMW: estimated mbar above atmosphere; K9K: DPF Δ pressure in mbar), else standard PID 73
   const bpW=bmw.list.find(w=>w.role==='backp')||bmw.list.find(w=>w.role==='dp'&&w.sc), bpB=scaledVal(bpW);
-  const bp = fin(bpB) ? bpB : fin(state.exhP) ? (state.exhP-(state.baro>0?state.baro:101.3))*10 : null;
+  const pet=P().fuel, bAbs=scaledVal(bmw.list.find(w=>w.role==='boostAbs')), bar=(state.baro>0?state.baro:101.3)*10;
+  const bp = pet ? (fin(state.boostAct)?state.boostAct*1000-bar:fin(bAbs)?bAbs-bar:fin(state.map)?state.map*10-bar:null) : fin(bpB) ? bpB : fin(state.exhP) ? (state.exhP-(state.baro>0?state.baro:101.3))*10 : null;
   // exhaust temperature: standard PID 78 / 7C, else BMW temperature before DPF
   const etB=scaledVal(bmw.list.find(w=>w.role==='temp'));
-  const et = fin(state.egt) ? state.egt : fin(state.dpfT) ? state.dpfT : fin(etB) ? etB : null;
+  const et = pet ? (fin(state.catT)?state.catT:null) : fin(state.egt) ? state.egt : fin(state.dpfT) ? state.dpfT : fin(etB) ? etB : null;
   hist.push({t,s:state.speed||0,r:state.rpm||0,bp,et}); hist=hist.filter(h=>t-h.t<60000);
   $('lgS').textContent=fin(state.speed)?Math.round(state.speed)+' km/h':''; $('lgR').textContent=fin(state.rpm)?Math.round(state.rpm):'';
   $('lgB').textContent=fin(bp)?(bp>0?'+':'')+Math.round(bp)+' mbar':''; $('lgE').textContent=fin(et)?Math.round(et)+' °C':'';
@@ -661,9 +811,9 @@ function render(){
   if(recording){
     const st=bmw.list.find(w=>w.role==='status'), pre=(P().csv||'ecu')+'_', key=w=>pre+w.label.replace(/\s*\((PR|ET)[^)]*\)/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_');
     rec.push({time:new Date(t).toISOString(),...Object.fromEntries(Object.entries(state).map(([k,v])=>[k,v==null||isNaN(v)?'':+v.toFixed(3)])),
-      regen: regenNow===true?1:regenNow===false?0:'', regen_source: regenSrc, [pre+'regen_status']: st&&st.num!=null?st.num:'',
+      ...(pet ? {fuel_now:fuelNow||'', fuel_source:fuelSrc} : {regen: regenNow===true?1:regenNow===false?0:'', regen_source: regenSrc, [pre+'regen_status']: st&&st.num!=null?st.num:''}),
       ...Object.fromEntries(bmw.list.map(w=>[key(w), w.num??''])),
-      ...Object.fromEntries(bmw.list.filter(w=>w.sc).map(w=>{ const v=scaledVal(w); return [key(w)+'_'+({g:'g',km:'km','°C':'c',min:'min','%':'pct'}[SCALES[w.sc].u]||'mbar'), v==null||isNaN(v)?'':+v.toFixed(2)]; }))});
+      ...Object.fromEntries(bmw.list.filter(w=>w.sc).map(w=>{ const v=scaledVal(w); return [key(w)+'_'+({g:'g',km:'km','°C':'c',min:'min','%':'pct',Nm:'nm',ms:'ms',V:'v','×':'ratio','λ':'lambda','':'n'}[SCALES[w.sc].u]||'mbar'), v==null||isNaN(v)?'':+v.toFixed(2)]; }))});
     $('recInfo').textContent=rec.length+' samples'; }
 }
 function drawChart(){
@@ -675,19 +825,25 @@ function drawChart(){
   const line=(key,max,col)=>{ x.strokeStyle=col; x.lineWidth=2; x.beginPath(); let pen=false;
     hist.forEach(p=>{ const v=p[key]; if(v==null||isNaN(v)){ pen=false; return; }   // gap where there's no reading
       const px=w-(now-p.t)/60000*w, py=h-4-(Math.max(0,Math.min(max,v))/max)*(h-8); pen?x.lineTo(px,py):x.moveTo(px,py); pen=true; }); x.stroke(); };
-  line('s',200,'#4fa3ff'); line('r',5000,'#f5a623'); line('bp',800,'#ff4d4f'); line('et',800,'#b37cff');
+  line('s',200,'#4fa3ff'); const cc=chartCfg(); line('r',cc.r,'#f5a623'); line('bp',cc.bMax,'#ff4d4f'); line('et',cc.eMax,'#b37cff');
 }
 
 // ---------- Standard DTCs ----------
 function decodeDtc(a,b){ return 'PCBU'[a>>6]+((a>>4)&3)+(a&15).toString(16).toUpperCase()+hx(b); }
-async function readDtcs(){
-  const raw=await elm.send('03',6000); const codes=new Set();
-  for(const m of messages(raw).filter(m=>m.startsWith('43'))){
+const DTC_NOTE={P0171:'mixture too lean',P0172:'mixture too rich',P0300:'random misfires',P0301:'misfire, cylinder 1',P0302:'misfire, cylinder 2',P0303:'misfire, cylinder 3',P0420:'catalyst efficiency low',P0299:'turbo pressure too low',P0234:'turbo pressure too high',P0325:'knock sensor circuit',P0130:'O2 sensor 1 circuit',P0136:'O2 sensor 2 circuit'};
+async function dtcMode(mode){
+  const raw=await elm.send(mode,6000), head='4'+mode[1], codes=new Set();
+  for(const m of messages(raw).filter(m=>m.startsWith(head))){
     let b=bytesOf(m.slice(2)); if(isCan) b=b.slice(1,1+2*b[0]);
     for(let i=0;i+1<b.length;i+=2) if(b[i]||b[i+1]) codes.add(decodeDtc(b[i],b[i+1]));
   }
-  $('dtcs').innerHTML = codes.size ? [...codes].map(c=>`<div class="dtc"><b>${c}</b><a href="https://www.google.com/search?q=${encodeURIComponent(P().search+' '+c)}" target="_blank" rel="noopener" style="color:var(--accent2)">look up</a></div>`).join('')
-    : '<span style="color:var(--ok)">No stored fault codes.</span>';
+  return codes;
+}
+async function readDtcs(){
+  const codes=await dtcMode('03'), pend=P().fuel?await dtcMode('07'):new Set();
+  const row=(c,t)=>`<div class="dtc"><b>${c}</b>${t}${P().fuel&&DTC_NOTE[c]?`<span class="meta">${DTC_NOTE[c]}</span>`:''}<a href="https://www.google.com/search?q=${encodeURIComponent(P().search+' '+c)}" target="_blank" rel="noopener" style="color:var(--accent2)">look up</a></div>`;
+  $('dtcs').innerHTML = (codes.size ? [...codes].map(c=>row(c,'')).join('') : '<span style="color:var(--ok)">No stored fault codes.</span>')
+    + [...pend].filter(c=>!codes.has(c)).map(c=>row(c,'<span class="vote none">pending</span>')).join('');
 }
 
 // ---------- BMW direct access (read-only) ----------
@@ -699,6 +855,8 @@ function xout(html){ const o=$('xout'); o.innerHTML+=html+'\n'; o.scrollTop=o.sc
 // Two ways to address a BMW module:
 //  raw — we build every CAN frame ourselves (target address + ISO-TP), padded to 8 bytes
 //  cea — the adapter adds the target address (ATCEA) and does the ISO-TP framing
+let ext29=false;            // car answered on 29-bit CAN: engine module is then 18DA15F1 → 18DAF115 (newer Renault/Dacia platforms)
+const engSh=()=>ext29?'DA15F1':'7E0', engRx=()=>ext29?'18DAF115':'7E8', funcSh=()=>ext29?'DB33F1':'7DF';
 let lastCra=null, lastCea=null, lastSh=null, lastFc=false, bmwMode='raw', bmwChecked=false;
 const pad8=a=>{ const b=a.slice(); while(b.length<8) b.push(0); return b; };
 async function bmwSetup(){
@@ -710,7 +868,7 @@ async function bmwSetup(){
 }
 async function restoreObd(){ lastCra=null; lastSh=null; if(lastCea!==null) await elm.send('ATCEA'); lastCea=null;
   if(lastFc){ await elm.send('ATFCSM0'); lastFc=false; }
-  for(const c of ['ATAR','ATSH7DF','ATH0','ATCAF1','ATST32']) await elm.send(c); }
+  for(const c of ['ATAR','ATSH'+funcSh(),'ATH0','ATCAF1','ATST32']) await elm.send(c); }
 
 // "Are you there?" requests (per profile): tester present / read-ECU-id / default session. Any reply (even a refusal) counts.
 async function probe(a){ for(const q of P().probes){ const r=await uds(a,q); if(r) return {r,q}; } return null; }
@@ -739,14 +897,15 @@ function isoTp(){
 // One request/response on an ordinary diagnostic id (std profiles). The adapter adds the length byte, pads the
 // frame and sends flow control; flow control is pointed at the module's request id (the default only fits 7E8→7E0).
 async function udsStd(tx,req){
-  const T=tx.toString(16).toUpperCase().padStart(3,'0'), R=rxOf(tx).toString(16).toUpperCase().padStart(3,'0');
+  const eng=ext29&&tx===P().ecu; if(ext29&&!eng) return null;          // other modules sit on 11-bit ids, not reachable on this protocol
+  const T=eng?engSh():tx.toString(16).toUpperCase().padStart(3,'0'), R=eng?engRx():rxOf(tx).toString(16).toUpperCase().padStart(3,'0');
   if(lastSh!==T){ await elm.send('ATSH'+T);
     const fc=!/\?/.test(await elm.send('ATFCSH'+T)) && !/\?/.test(await elm.send('ATFCSD300000')) && !/\?/.test(await elm.send('ATFCSM1')); lastFc=lastFc||fc;
     lastSh=T; }
   if(lastCra!==R){ await elm.send('ATCRA'+R); lastCra=R; }
   const once=async q=>{ for(let tries=0; tries<3; tries++){
       const raw=await elm.send(q.map(hx).join(''),5000), s=isoTp();
-      raw.toUpperCase().split(/[\r\n]+/).map(l=>l.replace(/\s/g,'')).filter(l=>l.startsWith(R)&&l.length>3).forEach(l=>s.feed(bytesOf(l.slice(3))));
+      raw.toUpperCase().split(/[\r\n]+/).map(l=>l.replace(/\s/g,'')).filter(l=>l.startsWith(R)&&l.length>R.length).forEach(l=>s.feed(bytesOf(l.slice(R.length))));
       const r=s.result(); if(!r||!r.pending) return r; await sleep(300);     // "busy, wait" (7F xx 78): ask again
     } return {p:null,pending:true}; };
   let r=await once(req);
@@ -754,7 +913,7 @@ async function udsStd(tx,req){
   // Open the profile's read session (Nissan/Renault 10 C0) and ask again; it times out by itself after a few seconds idle.
   const ses=P().session;
   if(ses && req[0]!==0x10 && r&&r.p&&r.p[0]===0x7F&&[0x80,0x7E,0x7F].includes(r.p[2])){
-    const o=await once(ses); sessionLog[T]=o&&o.p?hexs(o.p):'no reply';
+    const o=await once(ses); sessionLog[eng?fmtAddr(tx):T]=o&&o.p?hexs(o.p):'no reply';
     if(o&&o.p&&o.p[0]===0x50) r=await once(req);
   }
   return r;
@@ -791,7 +950,7 @@ function withExpert(fn){
     finally{ try{ if(elm) await restoreObd(); }catch(e){} expert=false; } });
   xlock=p.catch(()=>{}); return p;
 }
-const XBTNS=['btnCheck','btnScan','btnSend','btnSweep'];
+const XBTNS=['btnCheck','btnScan','btnFind','btnClrEcu','btnPcFaults','btnPcClear','btnSnapP','btnSnapL','btnSend','btnSweep'];
 async function runExpert(fn){
   if(!elm) return;
   XBTNS.forEach(b=>$(b).disabled=true);
@@ -806,7 +965,7 @@ async function checkAdapter(){
   const id=(await elm.send('ATI')).trim(), dev=(await elm.send('AT@1')).trim(), st=(await elm.send('STI')).trim();
   xout(`<b>Adapter:</b> ${esc(id)}${/\?|^OK$/.test(dev)?'':' · '+esc(dev)}${/\?|NO DATA|^OK$/.test(st)?'':' · STN chip: '+esc(st)}`);
   let core=true, ceaOk=false; const std=P().addr==='std';
-  const cmds = std ? [['ATH1','show message headers',1],['ATSH7E0','use the engine request ID',1],['ATCRA7E8','listen to the engine module only',1],['ATFCSH7E0','flow control to a chosen module (multi-frame replies)',0]]
+  const cmds = std ? [['ATH1','show message headers',1],['ATSH'+engSh(),'use the engine request ID',1],['ATCRA'+engRx(),'listen to the engine module only',1],['ATFCSH'+engSh(),'flow control to a chosen module (multi-frame replies)',0]]
     : [['ATCAF0','raw CAN frames',1],['ATH1','show message headers',1],['ATSH6F1','use BMW tester ID',1],['ATCRA612','listen to one module',1],['ATCEA','extended addressing (method B)',0]];
   for(const [c,what,need] of cmds){
     const ok=!/\?/.test(await elm.send(c)); if(!ok&&need) core=false; if(c==='ATCEA') ceaOk=ok;
@@ -818,12 +977,12 @@ async function checkAdapter(){
   // Do the commands really work? Clean state first, then a standard RPM request the engine always answers, sent three ways.
   xout('\n<b>Does the adapter really do what it says?</b>');
   await elm.send('ATAR'); lastCra=null;
-  const hit=r=>{ const l=r.split(/[\r\n]+/).map(s=>s.replace(/\s/g,'').toUpperCase()).find(s=>/^[0-9A-F]{3}.*410C/.test(s)); return l?l.slice(0,3):null; };
+  const hit=r=>{ const l=r.split(/[\r\n]+/).map(s=>s.replace(/\s/g,'').toUpperCase()).find(s=>/^[0-9A-F]{3}.*410C/.test(s)); return l?l.slice(0,ext29?8:3):null; };
   const one=r=>esc(r.replace(/[\r\n]+/g,' ⏎ ')||'(nothing)');
   const tst=async(label,setup,cmd)=>{ for(const c of setup) await elm.send(c); const r=(await elm.send(cmd,4000)).trim(), h=hit(r);
     xout(`${h?'<span class="ok">✓</span>':'<span class="no">✗</span>'} ${label} · ${h?'engine answered from '+h:'no answer'}  (${one(r)})`); return h; };
-  const h0=await tst('Baseline → 7DF 01 0C (normal request, headers shown)',['ATH1','ATCAF1','ATSH7DF'],'010C');
-  const h1=await tst('Custom header → 7E0 01 0C',['ATSH7E0'],'010C');
+  const h0=await tst(`Baseline → ${funcSh()} 01 0C (normal request, headers shown)`,['ATH1','ATCAF1','ATSH'+funcSh()],'010C');
+  const h1=await tst(`Custom header → ${engSh()} 01 0C`,['ATSH'+engSh()],'010C');
   if(std) return checkStd(h0,h1);
   const h2=await tst('Raw frame → 7DF 02 01 0C 00 00 00 00 00',['ATSH7DF','ATCAF0'],'02010C0000000000');
   let adapterNote='';
@@ -882,6 +1041,7 @@ async function checkStd(h0,h1){
     const d=r.p.slice(q.length); if(d.length>6) multi=!r.partial;
     xout(`<span class="ok">✓</span> ${hexs(q)} (${what}): ${esc(asc(d))}  <span class="meta">${hexs(d.slice(0,24))}${d.length>24?' …':''}</span>${r.partial?' <span class="no">(incomplete)</span>':''}`);
   }
+  if(p.fuel) return checkPetrol(multi);
   if(sessionLog[E]) xout(`– The module asked for a diagnostic session; ${hexs(p.session)} → ${esc(sessionLog[E])}${/^50/.test(sessionLog[E])?' <span class="ok">(opened)</span>':' <span class="no">(refused)</span>'}`);
   xout(`\n<b>DPF</b>`);
   const ans={}, nrcs=[];
@@ -909,9 +1069,46 @@ async function checkStd(h0,h1){
   xout(`\n<b>Verdict:</b> <span class="ok">this adapter can talk to the ${p.brand} engine module directly</span>${multi===false?' (long replies arrive incomplete)':''}.\nDPF: ${dpfV}${no22?'\n\nPress “Copy report for Claude” and paste it in the chat — ideally once with the engine off and once at idle, warm.':''}`);
 }
 
+// Check adapter, last part, for petrol/LPG cars: what standard OBD offers, and which engine-module identifiers answer
+const FUEL_TYPES={1:'petrol',5:'LPG',9:'bi-fuel, running on petrol',12:'bi-fuel, running on LPG'};
+async function checkPetrol(multi){
+  const p=P();
+  if(sessionLog[fmtAddr(p.ecu)]) xout(`– The module asked for a diagnostic session; ${hexs(p.session)} → ${esc(sessionLog[fmtAddr(p.ecu)])}`);
+  if(ext29) xout('– This car answers on 29-bit CAN; the engine module is read as DA15F1. Other modules can’t be scanned on this protocol.');
+  xout(`\n<b>Standard OBD</b>\n${supported.size} PIDs: ${[...supported].sort().join(' ')}`);
+  const ft=state.fuelType; xout(!supported.has('51')?'– Fuel type (PID 51): not reported':ft==null?'– Fuel type (PID 51): not read yet':`<span class="ok">✓</span> Fuel type (PID 51): ${ft} · ${FUEL_TYPES[ft]||'other'}`);
+  xout('\n<b>Engine-module identifiers (22 xx xx)</b>');
+  let ok=0, no11=0;
+  for(const [id,label,,sc] of p.dpf){ if(!elm) return;
+    const r=await uds(p.ecu,p.req(id)), name=`22 ${id.slice(0,2)} ${id.slice(2)} · ${esc(label)}`;
+    if(r&&r.p&&r.p[0]===0x62){ ok++; const v=r.p.slice(3), n=v.reduce((a,b)=>a*256+b,0); xout(`<span class="ok">✓</span> ${name}: ${hexs(v)}  ${sc?esc(fmtScaled({sc,num:n})):'= '+n}`); }
+    else { if(r&&r.p&&r.p[2]===0x11) no11++; xout(`– ${name}: ${r&&r.p?nrc(r.p):r&&r.pending?'busy':'no reply'}`); }
+  }
+  xout(`\n<b>Verdict:</b> <span class="ok">this adapter can talk to the ${p.brand} engine module directly</span>${multi===false?' (long replies arrive incomplete)':''}. ${ok} of ${p.dpf.length} identifiers answered${no11&&!ok?' (the module doesn’t support service 22)':''}.\n\nPress “Copy report for Claude” and paste it in the chat.`);
+}
+
+// Ask every 11-bit diagnostic id "are you there?" and list whoever replies, whatever id it replies from
+async function findModules(){
+  if(ext29) return xout('<span class="no">Not possible on this car’s 29-bit protocol.</span>');
+  const el=$('scan'), hits=[], a0=0x700, a1=0x7DE;
+  const table=prog=>`<div class="meta" style="margin-top:8px">${prog}</div>`+(hits.length?`<table class="xt"><thead><tr><th>Request id</th><th>Reply id</th><th>Module</th><th>Reply</th></tr></thead><tbody>${hits.map(h=>`<tr><td class="code">${fmtAddr(h.a)}</td><td class="code">${h.rx}</td><td>${esc(h.name)}</td><td class="code" style="color:var(--text)">${h.raw}</td></tr>`).join('')}</tbody></table>`:'');
+  lastSh=null; lastCra=null; await elm.send('ATAR');
+  for(const c of ['ATCF700','ATCM700']) if(/\?/.test(await elm.send(c))) return xout(`<span class="no">${c} is not supported by this adapter.</span>`);
+  for(let a=a0;a<=a1&&elm;a++){
+    if((a-a0)%8===0) el.innerHTML=table(`Asking ${fmtAddr(a)} · ${a-a0+1}/${a1-a0+1} · ${hits.length} found`);
+    await elm.send('ATSH'+fmtAddr(a));
+    const l=(await elm.send('3E00',2000)).toUpperCase().split(/[\r\n]+/).map(x=>x.replace(/\s/g,'')).find(x=>/^7[0-9A-F]{2}0[1-7](7E|7F3E)/.test(x));
+    if(l&&!hits.some(h=>h.rx===l.slice(0,3)&&h.a===a)) hits.push({a,rx:l.slice(0,3),raw:hexs(bytesOf(l.slice(3))),name:(P().mods.find(m=>m[0]===a)||[0,'not in the list'])[1]});
+  }
+  el.innerHTML=table(`${hits.length} module${hits.length===1?'':'s'} answered between ${fmtAddr(a0)} and ${fmtAddr(a1)}.`);
+}
+
+// KWP2000 statusOfDTC (ISO 14230): bits 6–5 = 11 present now · 01 stored, not present now · 10 intermittent
+const kwpPresent = s=>((s>>5)&3)===3;
+const kwpStatus = s=>{ const x=(s>>5)&3; return x===3?'present now':x===1?'stored, not present now':x===2?'intermittent':'status '+hx(s); };
 async function readModuleFaults(a){
   let r=await uds(a,[0x19,0x02,0x0C]);
-  if(r&&r.p&&r.p[0]===0x59){ const out=[]; for(let i=3;i+3<r.p.length;i+=4) out.push({c:r.p.slice(i,i+3).map(hx).join(''),s:r.p[i+3],uds:1}); return {codes:out,partial:r.partial}; }
+  if(r&&r.p&&r.p[0]===0x59){ const out=[]; for(let i=3;i+3<r.p.length;i+=4) out.push({c:P().fuel?decodeDtc(r.p[i],r.p[i+1])+'-'+hx(r.p[i+2]):r.p.slice(i,i+3).map(hx).join(''),s:r.p[i+3],uds:1}); return {codes:out,partial:r.partial}; }
   const r2=await uds(a,[0x18,0x02,0xFF,0xFF]);            // E-series (KWP2000) fault read
   if(r2&&r2.p&&r2.p[0]===0x58){ const out=[]; for(let i=2;i+2<r2.p.length;i+=3) out.push({c:hx(r2.p[i])+hx(r2.p[i+1]),s:r2.p[i+2]}); return {codes:out,partial:r2.partial}; }
   let bad=r2&&r2.p?r2:r;
@@ -937,14 +1134,81 @@ async function scanModules(){
     if(f.err){ tr.cells[3].innerHTML=`<span class="meta">${esc(f.err)}</span>`; continue; }
     total+=f.codes.length; const short=name.split(' ')[0];
     tr.cells[3].innerHTML = f.codes.length
-      ? f.codes.map(d=>`<span class="code"><a href="https://www.google.com/search?q=${encodeURIComponent(P().brand+' '+(P().addr==='bmw'?short:P().search)+' '+d.c)}" target="_blank" rel="noopener">${d.c}</a></span> <span class="meta">${d.uds?(d.s&0x08?'stored':d.s&0x04?'pending':'status '+hx(d.s)):'status '+hx(d.s)}</span>`).join('<br>')+(f.partial?'<br><span class="meta">(list cut short)</span>':'')
+      ? f.codes.map(d=>`<span class="code"><a href="https://www.google.com/search?q=${encodeURIComponent(P().brand+' '+(P().addr==='bmw'?short:P().search)+' '+d.c)}" target="_blank" rel="noopener">${d.c}</a></span> <span class="meta">${d.uds?(d.s&0x08?'stored':d.s&0x04?'pending':'status '+hx(d.s)):kwpStatus(d.s)+' ('+hx(d.s)+')'}</span>`).join('<br>')+(f.partial?'<br><span class="meta">(list cut short)</span>':'')
       : '<span class="ok">none</span>';
   }
   const p=document.createElement('div'); p.className='meta'; p.style.marginTop='8px';
   p.textContent=`${n} of ${mods.length} modules answered · ${total} fault code${total===1?'':'s'}. `+(P().addr==='bmw'
     ? 'BMW codes are hex (4 digits on E-series, 6 on F-series), as shown by INPA/ISTA; the link searches for them. Addresses are typical and may differ on your car.'
-    : 'Module codes are shown as the module sends them (hex); the link searches for them. Ids are typical Nissan ones; a module that isn’t fitted or uses another id shows “no reply”.');
+    : `Module codes are shown as the module sends them (hex); the link searches for them. Ids are typical ${P().brand} ones; a module that isn’t fitted or uses another id shows “no reply”.`);
   $('scan').appendChild(p);
+}
+
+// Clear the engine module's fault memory (service 14). Tries the forms the profile lists; stops at a real refusal.
+let pcFaultInfo=null, pcMsg='';
+async function clearEcuFaults(){
+  const p=P(), a=p.ecu; let last=null;
+  xout(`→ Clear the fault memory of the ${p.ecuName} (${fmtAddr(a)})`);
+  for(const req of p.clear||[[0x14,0xFF,0xFF]]){
+    const r=await uds(a,req); last=r;
+    if(r&&r.p&&r.p[0]===0x54){
+      xout(`<span class="ok">✓</span> ${p.ecuName} fault memory cleared (${hexs(req)} → ${hexs(r.p)})`);
+      pcMsg=`Fault memory cleared at ${clock(Date.now())}. Codes for faults that are still there come back, sometimes only after a drive.`;
+      await sleep(1500); pcFaultInfo={t:Date.now(),...await readModuleFaults(a)}; renderPc();
+      return true;
+    }
+    if(r&&r.p&&r.p[0]===0x7F&&![0x12,0x13,0x31].includes(r.p[2])) break;      // a real refusal: don't try other forms
+  }
+  const why=last&&last.p?nrc(last.p):last&&last.pending?'module busy':'no reply';
+  xout(`<span class="no">✗</span> Not cleared: ${why}${last&&last.p&&last.p[2]===0x22?' — try with the ignition on and the engine off':''}`);
+  pcMsg=`Not cleared: ${why}.`; renderPc();
+  return false;
+}
+async function pcCheckFaults(){ pcFaultInfo={t:Date.now(),...await readModuleFaults(P().ecu)}; renderPc(); }
+function confirmClearEcu(){
+  return confirm(`Clear the ${P().ecuName}’s fault memory?\n\nThis erases the engine module’s stored fault codes and their freeze-frame data. It doesn’t fix anything: codes for faults that are still there come back.\n\nDo it with the ignition ON and the engine OFF.`);
+}
+
+// After a DPF cleaning: BMW's procedure needs no reset tool, just a long steady drive until the DPF codes are no longer present.
+// This checks its conditions live and shows when the regeneration has worked.
+let pc={start:null,lastT:0,fastMs:0,base:null};
+function renderPc(){
+  const p=P(); if(!p.postClean) return;
+  const fin=v=>v!=null&&!isNaN(v), now=Date.now(), bw=r=>bmw.list.find(w=>w.role===r);
+  $('btnPcStart').disabled=!running; $('btnPcStart').textContent=pc.start?'Restart the drive timer':'Start regeneration drive';
+  if(pc.start&&pc.lastT){ if(fin(state.speed)&&state.speed>=85) pc.fastMs+=Math.min(5000,now-pc.lastT); }
+  pc.lastT=now;
+  const rows=[], add=(name,val,ok,note)=>rows.push({name,val,ok,note});
+  const codes=p.postClean.codes, F=pcFaultInfo;
+  if(!F) add(`DPF codes ${codes.join(', ')}`,'not checked yet',null,'press “Check DPF fault codes”');
+  else if(F.err) add(`DPF codes ${codes.join(', ')}`,F.err,null,'');
+  else {
+    const dpf=F.codes.filter(c=>codes.includes(c.c)), present=dpf.filter(c=>kwpPresent(c.s));
+    add(`DPF codes ${codes.join(', ')}`, dpf.length?dpf.map(c=>`${c.c} ${kwpStatus(c.s)}`).join(' · '):'not stored', !present.length,
+      present.length?'must read “not present now” before regeneration can run':'regeneration is allowed');
+    const others=F.codes.filter(c=>!codes.includes(c.c)&&kwpPresent(c.s));
+    add('Other engine-module codes present now', others.length?others.map(c=>c.c).join(', '):'none', !others.length,
+      others.length?'air, exhaust-gas or sensor faults stop the regeneration: check them first':'');
+  }
+  const cool=state.coolant; add('Coolant temperature', fin(cool)?Math.round(cool)+' °C':'—', fin(cool)?cool>75:null, 'above 75 °C');
+  const tw=bw('temp'), tb=fin(state.dpfT)?state.dpfT:scaledVal(tw);
+  add('Temperature before DPF', fin(tb)?Math.round(tb)+' °C':bmw.list.length?'waiting for reading…':'press “Watch engine DPF values”', fin(tb)?tb>240:null, 'above 240 °C to start · 280–350 °C is the target while driving');
+  const fuel=state.fuel; add('Fuel', fin(fuel)?Math.round(fuel)+' %':'—', fin(fuel)?(fuel>15?true:fuel<12?false:null):null, 'reserve light must stay off, or the regeneration stops');
+  const sp=state.speed; add('Speed', fin(sp)?Math.round(sp)+' km/h':'—', fin(sp)?(sp>=88?true:sp>=60?null:false):null, 'steady, above ~60 km/h · ~90 km/h is best · electrical consumers on');
+  if(pc.start){
+    if(pc.base){ for(const k of ['dist','backp']) if(!fin(pc.base[k])) pc.base[k]=scaledVal(bw(k)); }   // first reading after the start
+    const min=pc.fastMs/60000;
+    add('Steady driving above 85 km/h', `${min.toFixed(0)} of ~45 min`, min>=45?true:null, `since ${clock(pc.start)}`);
+    const d=scaledVal(bw('dist')), d0=pc.base&&pc.base.dist, done=bmw.justDone&&bmw.justDone>pc.start || (fin(d)&&fin(d0)&&d<d0&&d<5);
+    add('Distance since last regeneration', fin(d)?`${Math.round(d).toLocaleString()} km${fin(d0)?` (was ${Math.round(d0).toLocaleString()} km)`:''}`:'—', done?true:null,
+      done?'back to 0: the regeneration has completed':'goes back to 0 when a regeneration completes');
+    const bp=scaledVal(bw('backp')), bp0=pc.base&&pc.base.backp;
+    add('Back pressure', fin(bp)?`${bp>0?'+':''}${Math.round(bp)} mbar${fin(bp0)?` (was ${bp0>0?'+':''}${Math.round(bp0)} mbar)`:''}`:'—', null, 'compare at idle: should be much lower than before the cleaning');
+  }
+  const mark=ok=>ok===true?'<span class="vote off">ok</span>':ok===false?'<span class="vote on">not yet</span>':'<span class="vote none">–</span>';
+  $('pcList').innerHTML=`<table class="xt"><thead><tr><th>Condition</th><th>Now</th><th></th></tr></thead><tbody>${rows.map(r=>
+    `<tr><td>${esc(r.name)}${r.note?`<div class="meta">${esc(r.note)}</div>`:''}</td><td class="code" style="color:var(--text)">${esc(r.val)}</td><td>${mark(r.ok)}</td></tr>`).join('')}</tbody></table>`;
+  $('pcFaults').textContent=(F?`Fault codes read at ${clock(F.t)}. `:'')+pcMsg;
 }
 
 async function rawSend(){
@@ -978,7 +1242,8 @@ async function rawSend(){
 const bmw={mode:null,list:[],justDone:0,detected:false};
 let watching=false, regenNow=null, hotSince=0;
 function dpfList(){ const p=P();
-  return [...p.dpf.map(([id,label,role,sc])=>({id,label,role,sc,req:p.req(id),src:`${p.ecuName} ${hexs(p.req(id))}`})),
+  const own=p.fuel&&lpgSig?[{id:lpgSig.id,label:'LPG signal you picked',lpgSig:1,req:p.req(lpgSig.id),src:`${p.ecuName} ${hexs(p.req(lpgSig.id))}`}]:[];
+  return [...own,...p.dpf.map(([id,label,role,sc])=>({id,label,role,sc,req:p.req(id),src:`${p.ecuName} ${hexs(p.req(id))}`})),
           ...(p.derived||[]).map(d=>({...d,src:'calculated'}))]; }
 function resetBmwWatch(){ bmw.mode=null; bmw.list=[]; bmw.detected=false; bmw.justDone=0; renderWatch(); }
 function setNum(w,num){
@@ -992,7 +1257,8 @@ async function readValue(w){
     const v=r.p.slice(r.p[0]===0x62?3:2), num=v.length&&v.length<=4?v.reduce((n,b)=>n*256+b,0):null;
     w.changed = !!w.val && hexs(w.val)!==hexs(v);
     setNum(w,num); w.val=v; w.err=null; w.ts=Date.now();
-  } else { w.err = r&&r.p&&r.p[0]===0x7F ? nrc(r.p) : r&&r.p ? 'incomplete reply' : r&&r.pending ? 'busy' : 'no reply'; w.changed=false; }
+  } else { if(P().fuel&&r&&r.p&&r.p[0]===0x7F&&[0x11,0x12,0x31].includes(r.p[2])) w.dead=true;     // this engine doesn't have it: don't ask again
+    w.err = r&&r.p&&r.p[0]===0x7F ? nrc(r.p) : r&&r.p ? 'incomplete reply' : r&&r.pending ? 'busy' : 'no reply'; w.changed=false; }
 }
 function computeDerived(){
   const g=role=>{ const w=bmw.list.find(x=>x.role===role&&!x.calc); return w&&!w.err&&w.num!=null?(w.sc?scaledVal(w):w.num):null; };
@@ -1003,20 +1269,20 @@ function computeDerived(){
 async function watchOnce(){
   await withExpert(async()=>{
     if(!bmw.mode){ bmw.mode=curCar(); bmw.list=dpfList(); }
-    for(const w of bmw.list){ if(!elm) return; if(!w.calc) await readValue(w); }
+    for(const w of bmw.list){ if(!elm) return; if(!w.calc&&!w.dead) await readValue(w); }
     computeDerived();
   });
   renderWatch(); updateRegen();
 }
 async function watchLoop(){
   while(watching&&elm){
-    try{ await watchOnce(); }catch(e){ $('regenWhy').textContent='Engine-module read failed: '+(e.message||e); }
+    try{ await watchOnce(); }catch(e){ $(P().fuel?'fuelWhy':'regenWhy').textContent='Engine-module read failed: '+(e.message||e); }
     for(let i=0;i<100&&watching;i++) await sleep(100);
   }
 }
-function setWatching(on){ watching=on&&!!elm; $('btnDpfWatch').textContent=watching?'Stop watching':'Watch engine DPF values'; if(watching) watchLoop(); }
+function setWatching(on){ watching=on&&!!elm; for(const b of ['btnDpfWatch','btnEcuWatch']) $(b).textContent=watching?'Stop watching':b==='btnEcuWatch'?'Watch engine values':'Watch engine DPF values'; if(watching) watchLoop(); }
 function renderWatch(){
-  const el=$('dpfBmw');
+  const el=$(P().fuel?'ecuVals':'dpfBmw'); $(P().fuel?'dpfBmw':'ecuVals').innerHTML='';
   if(!bmw.list.length){ el.innerHTML=''; return; }
   const p=P(), allBad=bmw.list.filter(w=>!w.calc).every(w=>w.err), bmwS=p.addr==='bmw';
   const shown=w=>w.role==='status'&&p.modes&&w.num!=null&&!w.err ? `${w.num} · ${p.modes[w.num]||'unknown mode'}` : fmtScaled(w).replace(/^≈ /, bmwS?'≈ ':'');
@@ -1030,8 +1296,71 @@ let idleVals=[]; try{ idleVals=JSON.parse(localStorage.getItem('dpfIdle')||'[]')
 function saveIdle(){ try{ localStorage.setItem('dpfIdle',JSON.stringify(idleVals)); }catch(e){} }
 const clock=t=>new Date(t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
 function ago(ts){ if(!ts) return '—'; const s=Math.max(0,Math.round((Date.now()-ts)/1000)); return s<60?s+' s ago':s<3600?Math.floor(s/60)+' min ago':Math.floor(s/3600)+' h ago'; }
-function updateRegen(){
+// ---------- Petrol / LPG panel ----------
+let fuelNow=null, fuelSrc='', fuelSince=0, trimAcc={};
+const load=(k,d)=>{ try{ return JSON.parse(localStorage.getItem(k))??d; }catch(e){ return d; } };
+const save=(k,v)=>{ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v)); }catch(e){} };
+let lpgSig=load('lpgSig',null), gasSeen=load('lpgGasSeen',false), snaps=load('lpgSnaps',{});     // snaps: {ids:[…], petrol:{id:hex}, lpg:{id:hex}}
+const FNAME={petrol:'Petrol',lpg:'LPG'};
+function updateFuel(){
   setBmwTiles();
+  const sig=[], bw=r=>bmw.list.find(w=>w.role===r), sel=$('fuelSel').value, bval=w=>!w?(watching?'waiting for first read…':'not watching'):w.err?w.err:w.num??'—';
+  sig.push({name:'Your setting',src:'“Fuel now” box',rule:'overrides everything else',val:sel==='auto'?'Auto':FNAME[sel],vote:sel==='auto'?null:sel});
+  const ft=state.fuelType;
+  sig.push({name:'Standard OBD fuel type',src:'PID 51',rule:'5 or 12 = LPG · 9 = petrol · 1 = “petrol car”, which doesn’t say what it burns now',
+    val:!running?'—':!supported.has('51')?'not reported by this car':ft==null?'waiting…':`${ft} · ${FUEL_TYPES[ft]||'other'}`,vote:ft===5||ft===12?'lpg':ft===9?'petrol':null,ts:stateTs.fuelType});
+  if(lpgSig){ const w=bmw.list.find(x=>x.lpgSig), h=w&&w.val&&!w.err?hexs(w.val):null;
+    sig.push({name:'Signal you picked',src:`ECM 22 ${lpgSig.id.slice(0,2)} ${lpgSig.id.slice(2)}`,rule:`${lpgSig.petrol} = petrol · ${lpgSig.lpg} = LPG`,val:h??bval(w),vote:h===lpgSig.lpg?'lpg':h===lpgSig.petrol?'petrol':null,ts:w&&w.ts}); }
+  const g=bw('gas'), gn=g&&!g.err?g.num:null;
+  if(gn!=null&&(gn&1)&&!gasSeen){ gasSeen=true; save('lpgGasSeen',true); }
+  sig.push({name:'Engine-module LPG mode',src:'ECM 22 28 AE',rule:gasSeen?'1 = LPG · 0 = petrol':'1 = LPG · 0 is only trusted once this car has shown a 1 (petrol-only cars always say 0)',
+    val:gn!=null?gn:bval(g),vote:gn==null?null:(gn&1)?'lpg':gasSeen?'petrol':null,ts:g&&g.ts});
+  const used=sig.find(x=>x.vote), on=used?used.vote:null, clash=sig.some(x=>x.vote&&x.vote!==on);
+  if(on!==fuelNow) fuelSince=Date.now(); fuelNow=on; fuelSrc=used?used.src:'';
+  $('fuelDot').className='dot'+(on==='lpg'?' off':''); $('fuelDot').style.background=on==='petrol'?'var(--accent2)':'';
+  $('fuelTxt').textContent=on?`Running on ${on==='lpg'?'LPG':'petrol'}`:'Unknown';
+  $('fuelWhy').innerHTML=used?`Decided by <b>${esc(used.name)}</b> (${esc(used.src)}).${clash?' <span class="chg">Signals disagree, see the table.</span>':''}`
+    :running?`The car hasn’t said which fuel it is burning.${bmw.list.length?' Set “Fuel now” yourself, or look for the signal below.':' Press “Watch engine values”.'}`:'Connect to see which fuel the engine is burning.';
+  $('fuelSignals').innerHTML=`<table class="xt"><thead><tr><th>Signal</th><th>Value</th><th>Says</th><th>Updated</th></tr></thead><tbody>${sig.map(x=>`<tr class="${x===used?'used':''}"><td>${esc(x.name)}${x===used?'<span class="badge">← decides</span>':''}<div class="meta">${esc(x.src)} · ${esc(x.rule)}</div></td><td class="code" style="color:var(--text)">${esc(x.val)}</td><td><span class="vote ${x.vote==='lpg'?'off':x.vote?'on':'none'}">${x.vote?FNAME[x.vote]:'no vote'}</span></td><td class="meta">${x.ts?ago(x.ts):'—'}</td></tr>`).join('')}</tbody></table>`;
+  renderTrims();
+}
+// Average fuel trims per fuel, only when they mean something: warm engine, closed loop, at least 10 s on that fuel
+function accTrims(){
+  if(!P().fuel||!fuelNow||expert) return;
+  const st=state.stft, lt=state.ltft, ok=v=>v!=null&&!isNaN(v);
+  if(!ok(st)||!ok(lt)||!(state.rpm>500)||!(state.coolant>=70)||Date.now()-fuelSince<10000||(ok(state.fsys)&&state.fsys!==2)) return;
+  const k=fuelNow+(state.speed>20?'Drive':state.speed<2?'Idle':''); if(!/Drive|Idle/.test(k)) return;
+  const a=trimAcc[k]||(trimAcc[k]={n:0,s:0,l:0}); a.n++; a.s+=st; a.l+=lt;
+}
+function renderTrims(){
+  const rows=[['petrolIdle','Petrol · idle'],['petrolDrive','Petrol · driving'],['lpgIdle','LPG · idle'],['lpgDrive','LPG · driving']], f=v=>(v>0?'+':'')+v.toFixed(1)+' %';
+  $('trimTable').innerHTML=`<table class="xt"><thead><tr><th>Condition</th><th>Short</th><th>Long</th><th>Total</th><th></th></tr></thead><tbody>${rows.map(([k,n])=>{ const a=trimAcc[k];
+    if(!a||a.n<20) return `<tr class="dimrow-soft"><td>${n}</td><td>—</td><td>—</td><td>—</td><td>${a?`collecting (${a.n}/20)`:''}</td></tr>`;
+    const s1=a.s/a.n,l1=a.l/a.n,t=s1+l1; return `<tr><td>${n}</td><td>${f(s1)}</td><td>${f(l1)}</td><td>${f(t)}</td><td>${Math.abs(t)>10?`<span class="chg">${t>0?'lean, the engine is adding fuel':'rich, the engine is cutting fuel'}</span>`:'<span class="ok">fine</span>'}</td></tr>`; }).join('')}</tbody></table>
+    <div class="meta" style="margin-top:6px">Counted with the engine warm and in closed loop. Within ±10 % is fine as a rule of thumb. Off on LPG only: look at the LPG side (filter, pressure, injectors). Off on both: look at what they share (air leaks, sensors).</div>`;
+}
+// Snapshots: read every identifier twice, keep the ones that hold still, and compare petrol with LPG
+async function snapshot(which){
+  const el=$('snapOut'), p=P();
+  if(!snaps.ids||!snaps.ids.length){
+    const ids=[]; for(const [a,b] of p.snapRanges){ const f=await sweepRange(0x22,a,b,el); ids.push(...f.filter(x=>x.val.length<=4&&!x.partial).map(x=>hx(x.did>>8)+hx(x.did&255))); if(!elm) return; }
+    if(!ids.length){ el.innerHTML='<div class="meta no" style="margin-top:8px">The engine module gave no readable values in these ranges.</div>'; return; }
+    snaps.ids=ids;
+  }
+  const read=async pass=>{ const o={}; let i=0; for(const id of snaps.ids){ if(!elm) return null; if(i++%8===0) el.innerHTML=`<div class="meta" style="margin-top:8px">${FNAME[which]} snapshot · pass ${pass} of 2 · ${i}/${snaps.ids.length}</div>`;
+    const r=await uds(p.ecu,p.req(id)); if(r&&r.p&&r.p[0]===0x62) o[id]=hexs(r.p.slice(3)); } return o; };
+  const a=await read(1); if(!a) return; const b=await read(2); if(!b) return;
+  snaps[which]=Object.fromEntries(Object.entries(a).filter(([k,v])=>b[k]===v)); save('lpgSnaps',snaps); renderSnaps();
+}
+function snapDiff(){ const a=snaps.petrol,b=snaps.lpg; return a&&b?Object.keys(a).filter(k=>k in b&&a[k]!==b[k]).sort((x,y)=>a[x].length-a[y].length||(x<y?-1:1)):null; }
+function renderSnaps(){
+  const d=snapDiff(), lab=id=>{ const w=H4D_IDS.find(x=>x[0]===id); return w?w[1]:''; }, n=k=>snaps[k]?`${Object.keys(snaps[k]).length} steady values`:'not taken';
+  $('snapOut').innerHTML=!snaps.petrol&&!snaps.lpg?'':`<div class="meta" style="margin-top:8px">Petrol: ${n('petrol')} · LPG: ${n('lpg')}${d?` · ${d.length} differ`:''}</div>`+(d&&d.length?`<table class="xt"><thead><tr><th>Identifier</th><th>Petrol</th><th>LPG</th><th></th></tr></thead><tbody>${d.map(id=>`<tr><td><span class="code">22 ${id.slice(0,2)} ${id.slice(2)}</span> <span class="meta">${esc(lab(id))}</span></td><td class="code">${snaps.petrol[id]}</td><td class="code">${snaps.lpg[id]}</td><td>${lpgSig&&lpgSig.id===id?'<span class="ok">in use</span>':`<button data-lpgsig="${id}">Use this</button>`}</td></tr>`).join('')}</tbody></table>`:'');
+}
+
+function updateRegen(){
+  if(P().fuel) return updateFuel();
+  setBmwTiles(); renderPc();
   const fin=v=>v!=null&&!isNaN(v), now=Date.now(), sig=[];
   const bw=r=>bmw.list.find(w=>w.role===r);
   const bmwVal=w=>!w?(watching?'waiting for first read…':'not watching'):w.err?w.err:w.num==null?'—':(w.sc&&fmtScaled(w)?`${fmtScaled(w)}  (raw ${w.num})`:w.num);
@@ -1141,20 +1470,21 @@ async function sweep(){
 }
 $('btnWatchFound').onclick=()=>{
   bmw.mode='sweep'; bmw.list=found.map(f=>({label:fid(f),req:f.svc===0x21?[0x21,f.did]:[0x22,f.did>>8,f.did&255],val:f.val,num:f.val.length<=4?f.val.reduce((n,b)=>n*256+b,0):null}));
-  renderWatch(); if(!watching) setWatching(true); $('dpfBmw').scrollIntoView({behavior:'smooth',block:'center'});
+  renderWatch(); if(!watching) setWatching(true); const wt=$(P().fuel?'ecuVals':'dpfBmw'); wt.closest('details').open=true; wt.scrollIntoView({behavior:'smooth',block:'center'});
 };
 
 // ---------- Wiring ----------
 async function start(make){
   try{
     setStatus('Connecting…'); const tr=await make(); elm=new ELM(tr); bmwMode='raw'; bmwChecked=false; lastCea=null; await init();
+    for(const k in state) delete state[k]; for(const k in stateTs) delete stateTs[k]; trimAcc={}; fuelNow=null;
     running=true; setStatus('Live','on'); toggle(true); updateRegen();
     try{ navigator.wakeLock && (window._wl=await navigator.wakeLock.request('screen')); }catch(e){}
     loop();
   }catch(e){ console.error(e); setStatus(e.message||String(e),'err'); if(elm) elm.tr.close(); elm=null; toggle(false); }
 }
 async function stop(){ running=false; setWatching(false); if(elm) await elm.tr.close(); elm=null; toggle(false); if(!$('status').classList.contains('err')) setStatus('Disconnected'); try{window._wl&&window._wl.release()}catch(e){} }
-function toggle(on){ ['btnBle','btnSerial','btnWifi','btnDemo'].forEach(b=>$(b).disabled=on); ['btnStop','btnDtc','btnClear','btnRec','btnDpfWatch',...XBTNS].forEach(b=>$(b).disabled=!on); $('btnWatchFound').disabled=!(on&&found.length); }
+function toggle(on){ ['btnBle','btnSerial','btnWifi','btnDemo'].forEach(b=>$(b).disabled=on); ['btnStop','btnDtc','btnClear','btnRec','btnDpfWatch','btnEcuWatch',...XBTNS].forEach(b=>$(b).disabled=!on); $('btnWatchFound').disabled=!(on&&found.length); }
 
 $('btnBle').onclick=()=>{ if(!navigator.bluetooth) return setStatus('Web Bluetooth not available in this browser — use Chrome/Edge','err'); start(bleTransport); };
 $('btnWifi').onclick=()=>start(wifiTransport);
@@ -1171,7 +1501,20 @@ $('btnCsv').onclick=()=>{ if(!rec.length) return; const keys=[...new Set(rec.fla
   const name='obd-log-'+new Date().toISOString().slice(0,16).replace(/:/g,'')+'.csv';
   if(window.BmwdashApp){ BmwdashApp.saveFile(name,csv); return; }      // Android app: saved to Downloads
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download=name; a.click(); };
-$('btnDpfWatch').onclick=()=>setWatching(!watching);
+$('btnDpfWatch').onclick=$('btnEcuWatch').onclick=()=>setWatching(!watching);
+$('fuelSel').onchange=()=>updateRegen();
+$('btnSnapP').onclick=()=>runExpert(()=>snapshot('petrol'));
+$('btnSnapL').onclick=()=>runExpert(()=>snapshot('lpg'));
+$('btnSnapX').onclick=()=>{ if(!confirm('Forget both snapshots and the LPG signal you picked?')) return; snaps={}; lpgSig=null; gasSeen=false; save('lpgSnaps',null); save('lpgSig',null); save('lpgGasSeen',null); renderSnaps(); if(P().fuel){ resetBmwWatch(); updateRegen(); } };
+$('snapOut').addEventListener('click',e=>{ const id=e.target.dataset&&e.target.dataset.lpgsig; if(!id) return;
+  lpgSig={id,petrol:snaps.petrol[id],lpg:snaps.lpg[id]}; save('lpgSig',lpgSig); resetBmwWatch(); renderSnaps(); updateRegen(); if(!watching) setWatching(true); });
+$('btnFind').onclick=()=>runExpert(findModules);
+$('btnClrEcu').onclick=$('btnPcClear').onclick=()=>{ if(confirmClearEcu()) runExpert(clearEcuFaults); };
+$('btnPcFaults').onclick=()=>runExpert(pcCheckFaults);
+$('btnPcStart').onclick=()=>{ const bw=r=>bmw.list.find(w=>w.role===r);
+  pc={start:Date.now(),lastT:Date.now(),fastMs:0,base:{dist:scaledVal(bw('dist')),backp:scaledVal(bw('backp'))}};
+  if(!watching) setWatching(true); renderPc(); };
+$('pcIntro').innerHTML='BMW’s procedure after a chemical DPF cleaning needs no reset tool: drive about <b>45 minutes at a steady speed above ~90 km/h</b>, with electrical consumers on, until the DPF codes read “not present now”. Regeneration then runs on its own again. It has worked when “distance since last regeneration” goes back to 0 and back pressure drops. If the oil is diluted with diesel, change it first. Forced regeneration and resetting learnt DPF values need BMW’s workshop tool (ISTA).';
 $('btnCal').onclick=()=>{ const b=bmw.list.find(w=>w.role==='backp'); if(!b||!(b.num>0)||!(state.baro>0)) return;
   if(state.rpm>100) return alert('Switch the engine off first (ignition on).');
   if(!confirm(`Calibrate back pressure with the engine OFF?\n\nRaw ${b.num} will be taken as ${Math.round(state.baro*10)} hPa (current barometric pressure).`)) return;
@@ -1193,7 +1536,7 @@ async function copyText(txt){
     document.body.appendChild(ta); ta.focus(); ta.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch(_){} ta.remove(); return ok; }
 }
 function flash(btn,ok){ const t=btn.dataset.label||btn.textContent; btn.dataset.label=t; btn.textContent=ok?'Copied ✓':'Copy failed'; setTimeout(()=>btn.textContent=t,1500); }
-['info','regenSignals','regenEvents','dpfBmw','dtcs','scan','xout','sweep','log'].forEach(id=>{
+['info','regenSignals','regenEvents','dpfBmw','fuelSignals','trimTable','snapOut','ecuVals','dtcs','scan','xout','sweep','log'].forEach(id=>{
   const el=$(id), w=document.createElement('div'); w.className='copywrap';
   el.parentNode.insertBefore(w,el); w.appendChild(el);
   const b=document.createElement('button'); b.className='copybtn'; b.textContent='Copy'; b.title='Copy the text in this box';
@@ -1204,13 +1547,14 @@ $('btnReport').onclick=async()=>{
   const sec=(t,id)=>{ const s=$(id).innerText.trim(); return s?`### ${t}\n${s}\n`:''; };
   const log=$('log').textContent.trim().split('\n').slice(-300).join('\n');
   const txt=[`OBD dash report · ${new Date().toISOString()} · car setting: ${$('car').selectedOptions[0].text}`,
-    sec('Connection','info'), sec('Check adapter / console','xout'), sec('Module scan','scan'), sec('DPF signals','regenSignals'),
+    sec('Connection','info'), sec('Check adapter / console','xout'), sec('Module scan','scan'), `### Supported PIDs\n${[...supported].sort().join(' ')}\n`,
+    ...(P().fuel ? [sec('Fuel signals','fuelSignals'), sec('Fuel trims','trimTable'), sec('Petrol / LPG snapshots','snapOut'), bmw.list.length?`### Engine values\n${bmw.list.map(w=>`${w.src||w.label} · ${w.label}: ${w.err||(w.val?hexs(w.val):'—')} ${w.err?'':fmtScaled(w)}`).join('\n')}\n`:''] : [sec('DPF signals','regenSignals'), P().postClean?sec('After DPF cleaning','pcList')+sec('','pcFaults'):'']),
     log?`### Adapter traffic (last 300 lines)\n${log}`:''].filter(Boolean).join('\n');
   flash($('btnReport'), await copyText(txt));
 };
 
 if(window.BmwdashApp){ ['btnBle','btnSerial'].forEach(id=>$(id).style.display='none'); }
-applyProfile();
+applyProfile(); renderSnaps(); updateRegen();
 addEventListener('resize',drawChart); drawChart();
 </script>
 </body>
