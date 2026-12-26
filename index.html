@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>118d OBD Dash</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14181d">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
+#updBar{display:none;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:#13294b;border-bottom:1px solid #1c69d4;font-size:13px}
+#updBar.on{display:flex}
+#updBar button{padding:6px 12px}
 :root{
   --bg:#0b0d10; --panel:#14181d; --panel2:#1b2027; --line:#262d36;
   --text:#e8edf2; --dim:#7d8894; --accent:#1c69d4; --accent2:#4fa3ff;
@@ -93,6 +100,7 @@ details summary{cursor:pointer;color:var(--dim)}
 </style>
 </head>
 <body>
+<div id="updBar"><span id="updTxt">A new version of the dashboard is ready.</span><button id="updReload" class="primary">Reload now</button><button id="updLater">Later</button></div>
 <header>
   <div class="brand"><span class="stripe"><i style="background:#81c4ff"></i><i style="background:#16588e"></i><i style="background:#e7222e"></i></span><span id="brandName">118d OBD Dash</span></div>
   <select id="car" title="Your car — sets module list and DPF method">
@@ -110,6 +118,7 @@ details summary{cursor:pointer;color:var(--dim)}
 
 <main>
   <div class="meta" id="info">Adapter: — · Protocol: — · VIN: —</div>
+  <div class="meta" id="appBox" style="display:none"></div>
 
   <section class="gauges">
     <div class="card"><h3>Speed</h3><div class="gauge" id="gSpeed"></div></div>
@@ -1554,6 +1563,57 @@ $('btnReport').onclick=async()=>{
 };
 
 if(window.BmwdashApp){ ['btnBle','btnSerial'].forEach(id=>$(id).style.display='none'); }
+// Android app: versions and update controls (older app builds don't have appInfo)
+function renderAppBox(){
+  if(!window.BmwdashApp || typeof BmwdashApp.appInfo!=='function') return;
+  let i={}; try{ i=JSON.parse(BmwdashApp.appInfo()); }catch(e){}
+  const when=(t,o)=>t?new Date(t).toLocaleString([],o):'';
+  const box=$('appBox'); box.style.display='';
+  box.innerHTML=`Android app ${esc(i.app||'?')} (build ${esc(String(i.build??'?'))}) · dashboard: ${i.dashboard==='downloaded'?'updated from GitHub '+esc(when(i.dashboardDate,{dateStyle:'medium',timeStyle:'short'})):'built into the app'}`
+    +(i.lastCheck?` · last checked ${esc(when(i.lastCheck,{dateStyle:'short',timeStyle:'short'}))}`:'')
+    +` · <a href="#" id="appCheck" style="color:var(--accent2)">Check for updates</a>`
+    +(i.dashboard==='downloaded'?` · <a href="#" id="appBuiltIn" style="color:var(--accent2)">Use the built-in dashboard</a>`:'');
+  $('appCheck').onclick=e=>{ e.preventDefault(); BmwdashApp.checkForUpdates(); setTimeout(renderAppBox,10000); };
+  const b=$('appBuiltIn');
+  if(b) b.onclick=e=>{ e.preventDefault(); if(confirm('Go back to the dashboard built into the app?\n\nUse this if a downloaded version misbehaves. A newer one is downloaded again at a later update check.')) BmwdashApp.useBuiltInDashboard(); };
+}
+renderAppBox();
+
+// Web app (GitHub Pages / installed PWA): a service worker keeps the dashboard working offline and
+// fetches new versions in the background; when one is ready, a bar offers to reload.
+const swOk = 'serviceWorker' in navigator && !window.BmwdashApp && (location.protocol==='https:' || new URLSearchParams(location.search).has('sw'));
+let webMeta={}, webCheckMsg='';
+function swPost(m){ const c=navigator.serviceWorker&&navigator.serviceWorker.controller; if(c) c.postMessage(m); return !!c; }
+function renderWebBox(){
+  const when=(t,o)=>t?new Date(t).toLocaleString([],o):'';
+  const box=$('appBox'); box.style.display='';
+  box.innerHTML=`Web app · works offline · version from ${webMeta.updated?esc(when(webMeta.updated,{dateStyle:'medium',timeStyle:'short'})):'this visit'}`
+    +(webMeta.checked?` · last checked ${esc(when(webMeta.checked,{dateStyle:'short',timeStyle:'short'}))}`:'')
+    +` · <a href="#" id="webCheck" style="color:var(--accent2)">Check for updates</a>`+(webCheckMsg?` · ${esc(webCheckMsg)}`:'');
+  $('webCheck').onclick=e=>{ e.preventDefault(); webCheckMsg='checking…'; renderWebBox();
+    if(!swPost({type:'check'})){ webCheckMsg='reload the page once to finish setting up offline use'; renderWebBox(); } };
+}
+function offerReload(){
+  $('updTxt').textContent = running ? 'A new version of the dashboard is ready. Reload when you have finished with the car (reloading disconnects).' : 'A new version of the dashboard is ready.';
+  $('updBar').classList.add('on');
+}
+$('updReload').onclick=()=>{ if(running && !confirm('Reloading disconnects from the car and stops any recording. Reload now?')) return; location.reload(); };
+$('updLater').onclick=()=>$('updBar').classList.remove('on');
+if(swOk){
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(e=>console.warn('service worker',e));
+  navigator.serviceWorker.addEventListener('message',e=>{ const m=e.data||{};
+    if(m.type==='status'){ webMeta=m; renderWebBox(); if(m.stale) offerReload(); }
+    if(m.type==='dashboard-updated'){ webMeta=m; webCheckMsg='new version downloaded'; renderWebBox(); offerReload(); }
+    if(m.type==='check-result'){ if(m.ok){ webMeta=m; webCheckMsg=m.stale?'new version downloaded':'up to date'; if(m.stale) offerReload(); } else webCheckMsg=m.offline?'no internet':'couldn’t check'; renderWebBox(); }
+  });
+  navigator.serviceWorker.ready.then(()=>{ if(!swPost({type:'status'})) renderWebBox(); setTimeout(()=>swPost({type:'status'}),8000); });
+  // check again when the connection comes back, when the app returns to the screen, and every 30 min
+  const recheck=()=>{ if(navigator.onLine) swPost({type:'check'}); };
+  addEventListener('online',recheck);
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && Date.now()-(webMeta.checked||0)>10*60000) recheck(); });
+  setInterval(recheck,30*60000);
+  renderWebBox();
+}
 applyProfile(); renderSnaps(); updateRegen();
 addEventListener('resize',drawChart); drawChart();
 </script>

@@ -1,11 +1,14 @@
 package io.github.jmfreitas.bmwdash;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
 import android.net.ConnectivityManager;
 import android.net.LinkAddress;
 import android.net.LinkProperties;
@@ -28,6 +31,9 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -45,29 +51,46 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * obd2dash for Android: the dashboard in a WebView plus the Wi-Fi bridge built in.
  * The page is served by the bridge at http://127.0.0.1:8765/ and its "Connect Wi-Fi" button
  * talks to the bridge exactly as it does with bmwdash_bridge.py on a computer.
+ *
+ * Updates, whenever the phone has working internet:
+ *  - the dashboard page (index.html) from GitHub Pages: downloaded only when it changed (ETag),
+ *    applied at once if the dashboard isn't connected to a car, otherwise the next time the app opens;
+ *  - the app itself: the "android-latest" GitHub release is checked and a newer build is offered for download.
  */
 public class MainActivity extends Activity {
     private static final String TAG = "obd2dash";
     private static final int PORT = 8765;
     private static final String LOCAL_URL = "http://127.0.0.1:" + PORT + "/";
-    /** Newer dashboard versions are fetched from here when the phone has internet. */
-    private static final String PAGES_URL = "https://jmfreitas.github.io/obd2dash/index.html";
+    private static final String OWNER = "jmfreitas", REPO = "obd2dash";
+    private static final String PAGES_URL = "https://" + OWNER + ".github.io/" + REPO + "/index.html";
+    private static final String RELEASE_API = "https://api.github.com/repos/" + OWNER + "/" + REPO + "/releases/tags/android-latest";
+    private static final String RELEASE_PAGE = "https://github.com/" + OWNER + "/" + REPO + "/releases/tag/android-latest";
+    private static final long DASH_EVERY = 30 * 60 * 1000L;       // automatic checks at most every 30 min…
+    private static final long APK_EVERY = 6 * 60 * 60 * 1000L;    // …and every 6 h for the app
 
     private WebView web;
     private BridgeServer bridge;
     private ConnectivityManager cm;
-    private ConnectivityManager.NetworkCallback wifiCallback;
+    private ConnectivityManager.NetworkCallback wifiCallback, internetCallback;
     private volatile Network wifi;            // the adapter's Wi-Fi network, even though it has no internet
+    private SharedPreferences prefs;
+    private final ExecutorService updates = Executors.newSingleThreadExecutor();
+    private volatile boolean apkDialogShown;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        prefs = getSharedPreferences("updates", MODE_PRIVATE);
 
         // Keep hold of the Wi-Fi network and send adapter traffic through it, so Android doesn't
         // route it over mobile data because the adapter's Wi-Fi has no internet.
@@ -82,6 +105,14 @@ public class MainActivity extends Activity {
         };
         try { cm.requestNetwork(req, wifiCallback); } catch (RuntimeException e) { Log.w(TAG, "requestNetwork", e); }
 
+        // Check for updates whenever working internet appears (e.g. back home on your own Wi-Fi).
+        internetCallback = new ConnectivityManager.NetworkCallback() {
+            @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
+                if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) scheduleUpdateCheck(false);
+            }
+        };
+        try { cm.registerDefaultNetworkCallback(internetCallback); } catch (RuntimeException e) { Log.w(TAG, "registerDefaultNetworkCallback", e); }
+
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
         web = new WebView(this);
         WebSettings ws = web.getSettings();
@@ -92,8 +123,8 @@ public class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();
                 if (url.startsWith(LOCAL_URL)) return false;
-                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) { }
-                return true;                                     // other links open in the normal browser
+                openInBrowser(url);                              // other links open in the normal browser
+                return true;
             }
         });
         web.addJavascriptInterface(new AppInterface(), "BmwdashApp");
@@ -111,7 +142,13 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> showMessage("#ff4d4f", "Could not start the bridge on port " + PORT + ": " + e.getMessage()));
             }
         }, "bridge-start").start();
-        new Thread(this::checkForUpdate, "dashboard-update").start();
+        scheduleUpdateCheck(false);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        scheduleUpdateCheck(false);                              // rate-limited, so cheap
     }
 
     private void showMessage(String color, String text) {
@@ -120,10 +157,20 @@ public class MainActivity extends Activity {
                 + safe + "</body>", "text/html", "utf-8", null);
     }
 
+    private void openInBrowser(String url) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) { }
+    }
+
+    private void toast(String msg) {
+        runOnUiThread(() -> Toast.makeText(this, msg, Toast.LENGTH_LONG).show());
+    }
+
     @Override
     protected void onDestroy() {
         if (bridge != null) bridge.stop();
         try { cm.unregisterNetworkCallback(wifiCallback); } catch (RuntimeException ignored) { }
+        try { cm.unregisterNetworkCallback(internetCallback); } catch (RuntimeException ignored) { }
+        updates.shutdownNow();
         if (web != null) web.destroy();
         super.onDestroy();
     }
@@ -190,33 +237,162 @@ public class MainActivity extends Activity {
         try {
             long installed = getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime;
             File f = downloaded();
-            if (f.exists() && f.lastModified() < installed) f.delete();
+            if (f.exists() && f.lastModified() < installed) {
+                f.delete();
+                prefs.edit().remove("etag").remove("lastModified").apply();
+            }
         } catch (Exception ignored) { }
     }
 
-    private void checkForUpdate() {
+    private boolean hasInternet() {
+        try {
+            Network n = cm.getActiveNetwork();
+            NetworkCapabilities c = n == null ? null : cm.getNetworkCapabilities(n);
+            return c != null && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        } catch (RuntimeException e) { return false; }
+    }
+
+    /** manual = asked from the page: ignore the rate limits and report the outcome. */
+    private void scheduleUpdateCheck(boolean manual) {
+        try { updates.execute(() -> runUpdateCheck(manual)); } catch (RuntimeException ignored) { }   // after shutdown
+    }
+
+    private void runUpdateCheck(boolean manual) {
+        if (!hasInternet()) {
+            if (manual) toast("No internet connection — connect to a network with internet and try again");
+            return;
+        }
+        long now = System.currentTimeMillis();
+        String dash = null, apk = null;
+        if (manual || now - prefs.getLong("lastDashCheck", 0) > DASH_EVERY) {
+            dash = checkDashboard();
+            prefs.edit().putLong("lastDashCheck", now).apply();
+        }
+        if (manual || now - prefs.getLong("lastApkCheck", 0) > APK_EVERY) {
+            apk = checkApp(manual);
+            prefs.edit().putLong("lastApkCheck", now).apply();
+        }
+        if (manual) {
+            StringBuilder m = new StringBuilder();
+            if (dash != null) m.append(dash);
+            if (apk != null) m.append(m.length() > 0 ? " · " : "").append(apk);
+            if (m.length() > 0) toast(m.toString());
+        }
+    }
+
+    /** Returns a short outcome, shown for manual checks. */
+    private String checkDashboard() {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(PAGES_URL).openConnection();
-            c.setConnectTimeout(6000);
-            c.setReadTimeout(10000);
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(15000);
             c.setUseCaches(false);
-            if (c.getResponseCode() != 200) return;
+            String etag = prefs.getString("etag", null), lm = prefs.getString("lastModified", null);
+            if (downloaded().isFile()) {                          // only ask "changed since?" about the copy we have
+                if (etag != null) c.setRequestProperty("If-None-Match", etag);
+                if (lm != null) c.setRequestProperty("If-Modified-Since", lm);
+            }
+            int code = c.getResponseCode();
+            if (code == 304) return "Dashboard is up to date";
+            if (code != 200) return "Dashboard check failed (HTTP " + code + ")";
             byte[] body;
             try (InputStream in = c.getInputStream()) { body = readAll(in); }
             String html = new String(body, StandardCharsets.UTF_8);
-            // only accept a complete dashboard that supports the Wi-Fi bridge
-            if (!html.contains("wifiTransport") || !html.contains("</html>")) return;
-            if (Arrays.equals(body, readDashboard())) return;
+            // only accept a complete dashboard that works with the built-in bridge
+            if (body.length < 20000 || !html.contains("wifiTransport") || !html.contains("</html>"))
+                return "Dashboard on GitHub looks incomplete — kept the current one";
+            SharedPreferences.Editor ed = prefs.edit();
+            String newTag = c.getHeaderField("ETag"), newLm = c.getHeaderField("Last-Modified");
+            if (newTag != null) ed.putString("etag", newTag); else ed.remove("etag");
+            if (newLm != null) ed.putString("lastModified", newLm); else ed.remove("lastModified");
+            if (Arrays.equals(body, readDashboard())) { ed.apply(); return "Dashboard is up to date"; }
             File tmp = new File(getFilesDir(), "index.html.tmp");
             try (OutputStream out = new FileOutputStream(tmp)) { out.write(body); }
-            if (!tmp.renameTo(downloaded())) return;
-            runOnUiThread(() -> Toast.makeText(this, "Dashboard updated – the new version is used next time you open the app", Toast.LENGTH_LONG).show());
+            if (!tmp.renameTo(downloaded())) return "Could not save the new dashboard";
+            ed.apply();
+            applyNewDashboard();
+            return "Dashboard updated";
         } catch (Exception e) {
-            Log.i(TAG, "No dashboard update: " + e);            // normal without internet
+            Log.i(TAG, "No dashboard update: " + e);
+            return "Dashboard check failed: " + e.getClass().getSimpleName();
         } finally {
             if (c != null) c.disconnect();
         }
+    }
+
+    /** Reload now if the page isn't connected to a car; otherwise it is used the next time the app opens. */
+    private void applyNewDashboard() {
+        runOnUiThread(() -> web.evaluateJavascript("(typeof running!=='undefined'&&running)?'busy':'idle'", res -> {
+            if (res != null && res.contains("idle")) {
+                web.loadUrl(LOCAL_URL);
+                Toast.makeText(this, "Dashboard updated", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "Dashboard updated – the new version is used next time you open the app", Toast.LENGTH_LONG).show();
+            }
+        }));
+    }
+
+    private long installedBuild() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+        } catch (Exception e) { return 0; }
+    }
+
+    private String installedVersion() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "?"; }
+    }
+
+    /** Looks at the "android-latest" release and offers a newer build. Returns a short outcome, shown for manual checks. */
+    private String checkApp(boolean manual) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(RELEASE_API).openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(15000);
+            c.setRequestProperty("Accept", "application/vnd.github+json");
+            c.setRequestProperty("User-Agent", "obd2dash-android");
+            int code = c.getResponseCode();
+            if (code != 200) return "App check failed (HTTP " + code + ")";
+            String json;
+            try (InputStream in = c.getInputStream()) { json = new String(readAll(in), StandardCharsets.UTF_8); }
+            JSONObject rel = new JSONObject(json);
+            Matcher m = Pattern.compile("Build (\\d+)").matcher(rel.optString("body", "") + " " + rel.optString("name", ""));
+            if (!m.find()) return "App check: the release has no build number";
+            final long latest = Long.parseLong(m.group(1)), mine = installedBuild();
+            if (latest <= mine) return "App is up to date (build " + mine + ")";
+            String apkUrl = null;
+            JSONArray assets = rel.optJSONArray("assets");
+            for (int i = 0; assets != null && i < assets.length(); i++) {
+                JSONObject a = assets.getJSONObject(i);
+                if (a.optString("name", "").endsWith(".apk")) { apkUrl = a.optString("browser_download_url", null); break; }
+            }
+            final String download = apkUrl != null ? apkUrl : rel.optString("html_url", RELEASE_PAGE);
+            if (!manual && prefs.getLong("skipBuild", 0) >= latest) return null;   // "Later" was chosen for this build
+            offerApp(latest, mine, download);
+            return null;
+        } catch (Exception e) {
+            Log.i(TAG, "No app update check: " + e);
+            return "App check failed: " + e.getClass().getSimpleName();
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    private void offerApp(long latest, long mine, String download) {
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed() || apkDialogShown) return;
+            apkDialogShown = true;
+            new AlertDialog.Builder(this)
+                    .setTitle("New app version")
+                    .setMessage("Build " + latest + " of obd2dash is available (you have build " + mine + ").\n\n"
+                            + "Download it, then open the downloaded file to install it over this one. Your settings are kept.")
+                    .setPositiveButton("Download", (d, w) -> { apkDialogShown = false; openInBrowser(download); })
+                    .setNegativeButton("Later", (d, w) -> { apkDialogShown = false; prefs.edit().putLong("skipBuild", latest).apply(); })
+                    .setOnCancelListener(d -> apkDialogShown = false)
+                    .show();
+        });
     }
 
     private static byte[] readAll(InputStream in) throws IOException {
@@ -236,6 +412,40 @@ public class MainActivity extends Activity {
                 if (cb != null) cb.setPrimaryClip(ClipData.newPlainText("obd2dash", text));
             });
             return true;
+        }
+
+        /** {"app":"1.0.42","build":42,"dashboard":"built-in"|"downloaded","dashboardDate":ms,"lastCheck":ms} */
+        @JavascriptInterface
+        public String appInfo() {
+            try {
+                File f = downloaded();
+                boolean dl = f.isFile() && f.length() > 0;
+                return new JSONObject()
+                        .put("app", installedVersion())
+                        .put("build", installedBuild())
+                        .put("dashboard", dl ? "downloaded" : "built-in")
+                        .put("dashboardDate", dl ? f.lastModified() : 0)
+                        .put("lastCheck", Math.max(prefs.getLong("lastDashCheck", 0), prefs.getLong("lastApkCheck", 0)))
+                        .toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        @JavascriptInterface
+        public void checkForUpdates() {
+            toast("Checking for updates…");
+            scheduleUpdateCheck(true);
+        }
+
+        /** Go back to the dashboard built into the app (e.g. if a downloaded one misbehaves). */
+        @JavascriptInterface
+        public void useBuiltInDashboard() {
+            File f = downloaded();
+            if (f.exists()) f.delete();
+            prefs.edit().remove("etag").remove("lastModified").putLong("lastDashCheck", System.currentTimeMillis()).apply();
+            runOnUiThread(() -> {
+                web.loadUrl(LOCAL_URL);
+                Toast.makeText(MainActivity.this, "Using the dashboard built into the app", Toast.LENGTH_LONG).show();
+            });
         }
 
         @JavascriptInterface
@@ -262,11 +472,9 @@ public class MainActivity extends Activity {
                     try (OutputStream out = new FileOutputStream(f)) { out.write(data); }
                     where = f.getAbsolutePath();
                 }
-                final String msg = "Saved to " + where;
-                runOnUiThread(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show());
+                toast("Saved to " + where);
             } catch (Exception e) {
-                final String msg = "Could not save: " + e.getMessage();
-                runOnUiThread(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show());
+                toast("Could not save: " + e.getMessage());
             }
         }
     }

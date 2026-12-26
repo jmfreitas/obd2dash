@@ -48,6 +48,10 @@ Browsers can't open the raw TCP connection Wi-Fi adapters use, so a small **brid
 
 Leave the address box on `auto`, or type the adapter's address if you know it (most use `192.168.0.10:35000`). Both bridges accept `--adapter` / `-Adapter` to fix the address and `--port` / `-Port` to change the local port (default 8765).
 
+### Web app (PWA)
+
+Open https://jmfreitas.github.io/obd2dash/ in Chrome and choose **Install app** (or **Add to Home screen**). The installed app works **offline** — handy in the car, where there's usually no internet — and updates itself: when the phone has internet it fetches the newest dashboard in the background and shows a **Reload now** bar. The line under the connection info shows the version and has **Check for updates**. Bluetooth adapters work from the web app; Wi-Fi adapters need the bridge or the Android app.
+
 ### Android app (Wi-Fi adapters)
 
 The easiest way on an Android phone: an app with the dashboard and the Wi-Fi bridge built in. Nothing else to install, and it works without internet.
@@ -56,7 +60,7 @@ The easiest way on an Android phone: an app with the dashboard and the Wi-Fi bri
 2. In the car: plug the adapter in, turn the ignition on, connect the phone to the adapter's Wi-Fi (answer "keep connection" if Android warns there's no internet).
 3. Open **obd2dash** and press **Connect Wi-Fi**.
 
-The app sends adapter traffic over Wi-Fi even when mobile data is on, keeps the screen on, saves trip logs (CSV) to Downloads, and fetches newer dashboard versions from GitHub Pages when the phone has internet. Bluetooth adapters aren't supported in the app; use Chrome for those.
+The app sends adapter traffic over Wi-Fi even when mobile data is on, keeps the screen on and saves trip logs (CSV) to Downloads. Whenever the phone has internet it fetches newer dashboard versions from GitHub Pages (applied at once if you're not connected to a car) and offers new app builds for download; the line under the connection info shows the versions and has **Check for updates**. Bluetooth adapters aren't supported in the app; use Chrome for those.
 
 ## Notes and safety
 
