@@ -214,6 +214,7 @@ details summary{cursor:pointer;color:var(--dim)}
       <button id="btnReport">Copy report for Claude</button>
     </div>
     <div id="scan" class="tablewrap"></div>
+    <div id="scanFind" class="tablewrap"></div>
     <div class="row" style="margin-top:14px">
       <input id="xTarget" placeholder="Module, e.g. 12" style="width:130px">
       <input id="xReq" placeholder="Request, e.g. 2C 10 05 AA or ATRV" style="flex:1;min-width:170px">
@@ -245,6 +246,7 @@ const bytesOf=hex=>(hex.match(/../g)||[]).map(x=>parseInt(x,16));
 const t16=(x,i)=>x[i]*256+x[i+1];
 
 // ---------- standard OBD PIDs (f gets A, B and the full byte list) ----------
+let mapK=1;
 const PIDS = {
   '0C':{k:'rpm',  f:(a,b)=>(a*256+b)/4},
   '0D':{k:'speed',f:a=>a},
@@ -255,7 +257,7 @@ const PIDS = {
   '11':{k:'throttle',lbl:'Throttle',u:'%',f:a=>a*100/255,d:0},
   '04':{k:'load',lbl:'Engine load',u:'%',f:a=>a*100/255,d:0},
   '10':{k:'maf',lbl:'Air flow (MAF)',u:'g/s',f:(a,b)=>(a*256+b)/100,d:1},
-  '0B':{k:'map',lbl:'Manifold pres.',u:'kPa',f:a=>a,d:0},
+  '0B':{k:'map',lbl:'Manifold pres.',u:'kPa',f:a=>a*mapK,d:0},      // mapK: PID 4F can stretch the scale (turbo petrol cars)
   '33':{k:'baro',lbl:'Barometric',u:'kPa',f:a=>a,d:0,slow:1},
   '23':{k:'rail',lbl:'Rail pressure',u:'bar',f:(a,b)=>(a*256+b)/10,d:0},
   '5E':{k:'lph',lbl:'Fuel rate',u:'L/h',f:(a,b)=>(a*256+b)/20,d:1},
@@ -279,6 +281,7 @@ const PIDS = {
   '63':{k:'tqRef',f:(a,b)=>a*256+b,slow:1,only:'petrol'},
   '70':{k:'boostAct',lbl:'Turbo pressure',u:'bar',f:(a,b,x)=>{ state.boostCmd=x.length>=5&&(x[0]&1)?t16(x,1)/3200:NaN; return x.length>=5&&(x[0]&2)?t16(x,3)/3200:NaN; },d:2,only:'petrol'},
   '72':{k:'wg',lbl:'Wastegate',u:'%',f:(a,b,x)=>x.length>=3?(x[0]&2?x[2]:x[0]&1?x[1]:NaN)*100/255:NaN,d:0,only:'petrol'},
+  '87':{k:'map87',f:(a,b,x)=>x.length>=3&&(x[0]&1)?t16(x,1)/32:NaN,only:'petrol'},      // manifold pressure, 1/32 kPa: finer than PID 0B
   '9D':{k:'fuelGs',f:(a,b)=>(a*256+b)/50,only:'petrol'},
   'A6':{k:'odo',lbl:'Odometer',u:'km',f:(a,b,x)=>x.length>=4?(t16(x,0)*65536+t16(x,2))/10:NaN,d:0,slow:1,only:'petrol'},
   '8B':{k:'regen8b',f:(a,b,x)=>x.length>=2&&(x[0]&1)?(x[1]&1):NaN,slow:1},
@@ -292,6 +295,7 @@ const EXTRA = [
 ];
 const TILES_MAIN = ['coolant','oil','boost','rail','load','lph','cons','maf','map'];   // under the gauges
 const TILES_DPF  = ['dpfT','egt','dpfDp','exhP'];                                      // standard OBD DPF values, in the DPF panel
+const PF_LBL = {dpfT:'Particle filter inlet',egt:'Exhaust temp',dpfDp:'Particle filter Δ pressure',exhP:'Exhaust pressure'};      // petrol cars (GPF)
 const TILE_ORDER = ['coolant','oil','boost','rail','load','lph','cons','maf','map','dpfT','egt','dpfDp','exhP','boostAct','boostCmd','wg','torque','lamAct','lamCmd','catT','iat','amb','ecuV','batt','fuel','throttle','timing','stft','ltft','baro','odo'];
 
 // ---------- car profiles ----------
@@ -304,7 +308,7 @@ const MOD_E = [[0x12,'DDE · engine'],[0x18,'EGS · automatic gearbox'],[0x29,'D
 // Nissan J10: request id → reply id (engine 7E0→7E8, body modules 7xx→7xx+20). Typical ids; some depend on equipment.
 const MOD_J10 = [[0x7E0,'ECM · engine (K9K)'],[0x740,'ABS / ESP'],[0x752,'Airbag'],[0x743,'Instrument cluster'],[0x745,'BCM · body'],[0x74D,'IPDM E/R · fuse box'],[0x742,'EPS · power steering'],[0x744,'HVAC · climate'],[0x747,'Audio / navigation']];
 // Duster II: ids seen on Renault/Dacia cars of this generation; not every one is fitted
-const MOD_DUS2 = [[0x7E0,'Injection · engine (H4D)'],[0x740,'ABS / ESP'],[0x752,'Airbag'],[0x743,'Instrument cluster'],[0x745,'BCM · body'],[0x74D,'UPC · fuse box'],[0x742,'EPS · power steering'],[0x744,'Climate']];
+const MOD_DUS2 = [[0x7E0,'Injection · engine (H4D)'],[0x740,'ABS / ESP'],[0x752,'Airbag'],[0x743,'Instrument cluster'],[0x745,'BCM · body'],[0x74D,'UPC · fuse box'],[0x742,'EPS · power steering'],[0x744,'Climate'],[0x747,'Radio / multimedia']];
 const curCar = ()=>$('car').value;
 const P = ()=>CARS[curCar()];
 const car = P;
@@ -328,6 +332,8 @@ const SCALES={
   pct3: {f:n=>n/3, u:'%', d:0},
   rat:  {f:n=>n/1000, u:'×', d:3},
   lam:  {f:n=>n/32768, u:'λ', d:3},
+  rat0: {f:n=>n?n/1000:NaN, u:'×', d:3},                          // 0 = not calculated yet (engine off)
+  corr0:{f:n=>n?(n-32768)*100/32768:NaN, u:'%', d:1, sign:1},
   corr: {f:n=>(n-32768)*100/32768, u:'%', d:1, sign:1},           // centred on 0x8000
   inj:  {f:n=>n*4/1000, u:'ms', d:2},
   cnt:  {f:n=>n===0xFFFF?NaN:n, u:'', d:0},                       // FFFF = not available
@@ -395,9 +401,9 @@ const H4D_IDS=[
   ['24E5','Wastegate duty','wg','pct3'],
   ['2004','Engine torque','torque','nm'],
   ['28C5','Lambda','lambda','lam'],
-  ['2872','Mixture correction','mix','rat'],
+  ['2872','Mixture correction','mix','rat0'],
   ['2850','Mixture correction, operating','mixOp','corr'],
-  ['2873','Mixture adaptation','mixAd','corr'],
+  ['2873','Mixture adaptation','mixAd','corr0'],
   ['2804','Injection duration','inj','inj'],
   ['2874','Misfires, total','mis','cnt'],
   ['2841','Misfires, cylinder 1','mis1','cnt'],
@@ -467,7 +473,7 @@ function applyProfile(){
   const c=chartCfg(); $('lgBn').textContent=c.bn; $('lgEn').textContent=c.en; $('chartNote').textContent=c.note;
   gRpm=makeGauge($('gRpm'),p.rpmMax||6000,p.rpmMax?p.rpmMax/500:12,'rpm · ×1000 on dial',p.rpmRed||4500);
   bmwChecked=false; lastCra=null; lastSh=null; fuelNow=null; hist=[];
-  buildDpfTiles(); resetBmwWatch(); $('scan').innerHTML='';
+  buildDpfTiles(); resetBmwWatch(); $('scan').innerHTML=''; $('scanFind').innerHTML='';
 }
 try{ const c=localStorage.getItem('obdCar'); if(c&&CARS[c]) $('car').value=c; }catch(e){}
 $('car').onchange=()=>{ try{localStorage.setItem('obdCar',$('car').value)}catch(e){} applyProfile(); };
@@ -505,7 +511,7 @@ const tileHtml=(id,lbl,u)=>`<div class="tile na" id="t_${id}"><div class="lbl">$
 // DPF values read from the engine module (profile tiles), shown first in the DPF panel
 $('tilesMain').innerHTML = TILES_MAIN.map(k=>tileHtml(k,tileDefs[k].lbl,tileDefs[k].u)).join('');
 function buildDpfTiles(){
-  if(P().fuel){ $('dpfTiles').innerHTML=''; $('ecuTiles').innerHTML=P().tiles.map(t=>tileHtml(t.id,t.lbl,t.u)).join(''); hideUnsupported(); return; }
+  if(P().fuel){ $('dpfTiles').innerHTML=''; $('ecuTiles').innerHTML=P().tiles.map(t=>tileHtml(t.id,t.lbl,t.u)).join('')+TILES_DPF.map(k=>tileHtml(k,PF_LBL[k],tileDefs[k].u)).join(''); hideUnsupported(); return; }
   $('ecuTiles').innerHTML='';
   $('dpfTiles').innerHTML = P().tiles.map(t=>tileHtml(t.id,t.lbl,t.u)).join('') + TILES_DPF.map(k=>tileHtml(k,tileDefs[k].lbl,tileDefs[k].u)).join('');
   hideUnsupported();
@@ -528,7 +534,7 @@ function setBmwTiles(){
 function setTile(k,v){
   const el=$('t_'+k), d=tileDefs[k]; if(!el) return;
   if(v==null||isNaN(v)){ el.classList.add('na'); el.querySelector('.v').innerHTML=`—<small>${d.u}</small>`; return; }
-  el.className='tile'+(d.bad&&d.bad(v)?' bad':d.warn&&d.warn(v)?' warn':'');
+  el.className='tile'+(d.bad&&d.bad(v)?' bad':d.warn&&!(k==='dpfT'&&P().fuel)&&d.warn(v)?' warn':'');
   el.querySelector('.v').innerHTML=`${v.toFixed(d.d)}<small>${d.u}</small>`;
 }
 function hideUnsupported(){ TILE_ORDER.forEach(k=>{ const d=tileDefs[k], el=$('t_'+k); if(!el) return;
@@ -620,7 +626,7 @@ function demoTransport(){
   const simP=()=>{ const s=secs(), v=sim(), idle=s%60<18, speed=idle?0:v.speed, rpm=idle?850:Math.min(5500,1000+speed*(speed<30?70:speed<60?42:26)), lpg=lpgOn();
     const boost=idle?1.0:1+v.thr/100*0.9; return {...v,speed,rpm,lpg,boost,cool:Math.min(90,60+s*2),mapP:idle?33:Math.min(190,35+v.thr*1.5),gs:idle?0.17:0.3+v.thr*0.035}; };
   const h=(n,b=1)=>{n=Math.max(0,Math.round(n)); return b===2?[(n>>8)&255,n&255].map(hx).join(' '):hx(n&255);};
-  const sup=P().fuel ? ['03','04','05','06','07','0B','0C','0D','0E','0F','11','24','2F','33','3C','42','44','46','51','5C','62','63','70','72','9D','A6']
+  const sup=P().fuel ? ['03','04','05','06','07','0B','0C','0D','0E','0F','11','24','4F','78','7A','7C','87','2F','33','3C','42','44','46','51','5C','62','63','70','72','9D','A6']
     : Object.keys(PIDS).filter(p=>!PIDS[p].only&&!['8B','0E','06','07','5C','7A'].includes(p));
   const mask=base=>{ let m=0n; for(let i=1;i<=32;i++){ const p=hx(base+i); if(sup.includes(p)||(i===32&&base<0xA0)) m|=1n<<BigInt(32-i);} return m.toString(16).padStart(8,'0').match(/../g).join(' ');};
   let dHdr='7DF', dPend=[], dCaf=true, dCea=null, dEcho=true, dH1=false;
@@ -651,6 +657,7 @@ function demoTransport(){
   const DUS={'7E0':[[0x01,0x71,0x00,0x08]],'740':[],'743':[],'745':[],'752':[],'74D':[],'742':[]};
   const demoDus=(tx,q)=>{ const v=simP(), k=hx(q[1])+hx(q[2]||0), B2=n=>[(n>>8)&255,n&255], T=x=>B2(Math.round((x+273.15)*10));
     if(q[0]===0x3E) return [0x7E,0]; if(q[0]===0x10) return [0x50,q[1],0,0x32,1,0xF4];
+    if(q[0]===0x19&&q[1]!==2) return [0x59,q[1],...q.slice(2,5),0x2F,1,2,3,4,5,6];
     if(q[0]===0x19) return [0x59,2,0xFF,...DUS[tx].flat()];
     if(q[0]===0x14) { DUS[tx].length=0; return [0x54]; }
     if(q[0]!==0x22) return [0x7F,q[0],0x11];
@@ -710,7 +717,7 @@ function demoTransport(){
       else if(cmd==='07') r=P().fuel?'47 01 03 02':'47 00';
       else if(cmd==='04') r='44';
       else if(P().fuel&&cmd.startsWith('01')){ const p=cmd.slice(2), v=simP(), m={
-        '03':'02 00','04':h(v.load*2.55),'05':h(v.cool+40),'06':h(128+(v.lpg?4:1)*1.28+Math.random()*3-1.5),'07':h(128+(v.lpg?8:-1)*1.28),'0B':h(v.mapP),'0C':h(v.rpm*4,2),'0D':h(v.speed),'0E':h((18+64)*2),'0F':h(70),'11':h(v.thr*2.55),
+        '03':'02 00','04':h(v.load*2.55),'05':h(v.cool+40),'06':h(128+(v.lpg?4:1)*1.28+Math.random()*3-1.5),'07':h(128+(v.lpg?8:-1)*1.28),'0B':h(v.mapP/10),'4F':'00 00 00 FF','87':'01 '+h(v.mapP*32,2)+' 00 00','7A':'01 00 64 00 00 00 00','7C':'03 '+h((480+v.thr+40)*10,2)+' '+h(5000,2)+' 01 90','78':'07 '+h((600+v.thr+40)*10,2)+' 13 88 13 88 01 90','0C':h(v.rpm*4,2),'0D':h(v.speed),'0E':h((18+64)*2),'0F':h(70),'11':h(v.thr*2.55),
         '24':h(32768+Math.random()*800-400,2)+' 80 00','2F':h(140),'33':h(101),'3C':h((620+v.thr*2+40)*10,2),'42':h(14100,2),'44':'80 00','46':h(55),'51':h(v.lpg?12:9),'5C':h(v.cool+44),
         '62':h(125+v.thr*0.9),'63':'00 A0','70':'03 '+h((v.boost+0.01)*3200,2)+' '+h(v.boost*3200,2)+' 00 00 00 00 00','72':'03 '+h(v.thr*2)+' '+h(v.thr*2)+' 00 00','9D':h(v.gs*50,2)+' 00 00','A6':h(12,2)+' '+h(21000,2)};
         r=m[p]?`41 ${p} ${m[p]}`:'NO DATA'; }
@@ -770,6 +777,7 @@ async function init(){
     if(!supported.has(hx(base+0x20))) break;
     base+=0x20;
   }
+  mapK=1; if(P().fuel&&supported.has('4F')){ const b=pidBytes(await elm.send('014F'),'4F'); if(b&&b[3]) mapK=b[3]*10/255; }     // byte D = full scale of PID 0B in 10 kPa
   const dpm=(await elm.send('ATDPN')).trim().match(/A?([0-9A-C])\s*$/i), dp=dpm?dpm[1].toUpperCase():'?'; isCan=/^[6-9AB]$/.test(dp); ext29=!!P().fuel&&/^[79]$/.test(dp);
   const protoName={1:'J1850 PWM',2:'J1850 VPW',3:'ISO 9141-2',4:'KWP2000 5-baud',5:'KWP2000 fast',6:'CAN 11-bit 500k',7:'CAN 29-bit 500k',8:'CAN 11-bit 250k',9:'CAN 29-bit 250k'}[dp]||dp;
   let vin='—'; try{ const m=messages(await elm.send('0902',5000)).find(x=>x.startsWith('4902'));
@@ -782,7 +790,7 @@ async function init(){
 async function loop(){
   let cycle=0, si=0, last=performance.now(), rate=0;
   while(running){
-    const act=Object.entries(PIDS).filter(([p])=>pidOn(p)), fast=act.filter(([,d])=>!d.slow).map(([p])=>p), slow=act.filter(([,d])=>d.slow).map(([p])=>p);
+    const act=Object.entries(PIDS).filter(([p])=>pidOn(p)), isSlow=(p,d)=>d.slow||P().fuel&&['78','7C','0E','24'].includes(p), fast=act.filter(([p,d])=>!isSlow(p,d)).map(([p])=>p), slow=act.filter(([p,d])=>isSlow(p,d)).map(([p])=>p);
     if(!act.length) await sleep(200);
     const list=[...fast]; if(slow.length) list.push(slow[si++%slow.length]);
     for(const p of list){ if(!running) return;
@@ -797,6 +805,7 @@ async function loop(){
 function derive(){
   state.boost = state.map!=null ? (state.map-(state.baro??101))/100 : null;
   if(P().fuel){
+    if(state.map87>5) state.map = state.map87;
     state.torque = state.tqPct!=null&&state.tqRef>0 ? state.tqPct*state.tqRef/100 : null;
     if(state.fuelGs!=null) state.lph = state.fuelGs*3600/(fuelNow==='lpg'?540:745);      // g/s → litres: LPG ≈ 540 g/L, petrol ≈ 745 g/L
   }
@@ -839,7 +848,7 @@ function drawChart(){
 
 // ---------- Standard DTCs ----------
 function decodeDtc(a,b){ return 'PCBU'[a>>6]+((a>>4)&3)+(a&15).toString(16).toUpperCase()+hx(b); }
-const DTC_NOTE={P0171:'mixture too lean',P0172:'mixture too rich',P0300:'random misfires',P0301:'misfire, cylinder 1',P0302:'misfire, cylinder 2',P0303:'misfire, cylinder 3',P0420:'catalyst efficiency low',P0299:'turbo pressure too low',P0234:'turbo pressure too high',P0325:'knock sensor circuit',P0130:'O2 sensor 1 circuit',P0136:'O2 sensor 2 circuit'};
+const DTC_NOTE={P0171:'mixture too lean',P0172:'mixture too rich',P0300:'random misfires',P0301:'misfire, cylinder 1',P0302:'misfire, cylinder 2',P0303:'misfire, cylinder 3',P0420:'catalyst efficiency low',P0299:'turbo pressure too low',P0234:'turbo pressure too high',P0325:'knock sensor circuit',P0130:'O2 sensor 1 circuit',P0136:'O2 sensor 2 circuit',P158B:'flywheel signal information',P2263:'turbo pressure performance',B24C6:'probably the fan (blower) control'};
 async function dtcMode(mode){
   const raw=await elm.send(mode,6000), head='4'+mode[1], codes=new Set();
   for(const m of messages(raw).filter(m=>m.startsWith(head))){
@@ -1099,7 +1108,7 @@ async function checkPetrol(multi){
 // Ask every 11-bit diagnostic id "are you there?" and list whoever replies, whatever id it replies from
 async function findModules(){
   if(ext29) return xout('<span class="no">Not possible on this car’s 29-bit protocol.</span>');
-  const el=$('scan'), hits=[], a0=0x700, a1=0x7DE;
+  const el=$('scanFind'), hits=[], a0=0x700, a1=0x7DE;
   const table=prog=>`<div class="meta" style="margin-top:8px">${prog}</div>`+(hits.length?`<table class="xt"><thead><tr><th>Request id</th><th>Reply id</th><th>Module</th><th>Reply</th></tr></thead><tbody>${hits.map(h=>`<tr><td class="code">${fmtAddr(h.a)}</td><td class="code">${h.rx}</td><td>${esc(h.name)}</td><td class="code" style="color:var(--text)">${h.raw}</td></tr>`).join('')}</tbody></table>`:'');
   lastSh=null; lastCra=null; await elm.send('ATAR');
   for(const c of ['ATCF700','ATCM700']) if(/\?/.test(await elm.send(c))) return xout(`<span class="no">${c} is not supported by this adapter.</span>`);
@@ -1117,7 +1126,7 @@ const kwpPresent = s=>((s>>5)&3)===3;
 const kwpStatus = s=>{ const x=(s>>5)&3; return x===3?'present now':x===1?'stored, not present now':x===2?'intermittent':'status '+hx(s); };
 async function readModuleFaults(a){
   let r=await uds(a,[0x19,0x02,0x0C]);
-  if(r&&r.p&&r.p[0]===0x59){ const out=[]; for(let i=3;i+3<r.p.length;i+=4) out.push({c:P().fuel?decodeDtc(r.p[i],r.p[i+1])+'-'+hx(r.p[i+2]):r.p.slice(i,i+3).map(hx).join(''),s:r.p[i+3],uds:1}); return {codes:out,partial:r.partial}; }
+  if(r&&r.p&&r.p[0]===0x59){ const out=[]; for(let i=3;i+3<r.p.length;i+=4) out.push({c:P().fuel?decodeDtc(r.p[i],r.p[i+1])+'-'+hx(r.p[i+2]):r.p.slice(i,i+3).map(hx).join(''),s:r.p[i+3],uds:1,raw:r.p.slice(i,i+3)}); return {codes:out,partial:r.partial}; }
   const r2=await uds(a,[0x18,0x02,0xFF,0xFF]);            // E-series (KWP2000) fault read
   if(r2&&r2.p&&r2.p[0]===0x58){ const out=[]; for(let i=2;i+2<r2.p.length;i+=3) out.push({c:hx(r2.p[i])+hx(r2.p[i+1]),s:r2.p[i+2]}); return {codes:out,partial:r2.partial}; }
   let bad=r2&&r2.p?r2:r;
@@ -1128,8 +1137,12 @@ async function readModuleFaults(a){
   }
   return {err: bad&&bad.p ? nrc(bad.p) : bad&&bad.pending ? 'busy — scan again' : 'no reply to fault read'};
 }
+// DTC failure type (last byte, SAE J2012-DA) and UDS status bits
+const FTB={0x11:'shorted to ground',0x12:'shorted to battery',0x13:'open circuit',0x14:'shorted to ground or open',0x15:'shorted to battery or open',0x16:'voltage too low',0x17:'voltage too high',0x22:'signal above maximum',0x24:'signal stuck high',0x87:'missing message',0x96:'internal component fault'};
+const udsStatus=s=>[s&1?'<span class="chg">present now</span>':s&8?'stored, not present now':'',s&4&&!(s&8)?'pending':'',s&0x10&&s!==0xFF?'not re-tested since cleared':s&0x40?'not tested since start':'',s&0x80?'<span class="chg">asks for warning light</span>':''].filter(Boolean).join(' · ')+` (${hx(s)})`;
+const dtcText=d=>P().fuel&&d.raw?[DTC_NOTE[d.c.slice(0,5)],FTB[d.raw[2]]].filter(Boolean).join(' · '):'';
 async function scanModules(){
-  const mods=car().mods;
+  const mods=car().mods, detail=[];
   $('scan').innerHTML='<table class="xt"><thead><tr><th>Addr</th><th>Module</th><th>Status</th><th>Fault codes</th></tr></thead><tbody></tbody></table>';
   const tb=$('scan').querySelector('tbody');
   let n=0,total=0;
@@ -1143,9 +1156,12 @@ async function scanModules(){
     if(f.err){ tr.cells[3].innerHTML=`<span class="meta">${esc(f.err)}</span>`; continue; }
     total+=f.codes.length; const short=name.split(' ')[0];
     tr.cells[3].innerHTML = f.codes.length
-      ? f.codes.map(d=>`<span class="code"><a href="https://www.google.com/search?q=${encodeURIComponent(P().brand+' '+(P().addr==='bmw'?short:P().search)+' '+d.c)}" target="_blank" rel="noopener">${d.c}</a></span> <span class="meta">${d.uds?(d.s&0x08?'stored':d.s&0x04?'pending':'status '+hx(d.s)):kwpStatus(d.s)+' ('+hx(d.s)+')'}</span>`).join('<br>')+(f.partial?'<br><span class="meta">(list cut short)</span>':'')
+      ? f.codes.map(d=>`<span class="code"><a href="https://www.google.com/search?q=${encodeURIComponent(P().brand+' '+(P().addr==='bmw'?short:P().search)+' '+d.c)}" target="_blank" rel="noopener">${d.c}</a></span> <span class="meta">${dtcText(d)?esc(dtcText(d))+' — ':''}${d.uds?udsStatus(d.s):kwpStatus(d.s)+' ('+hx(d.s)+')'}</span>`).join('<br>')+(f.partial?'<br><span class="meta">(list cut short)</span>':'')
       : '<span class="ok">none</span>';
+    if(P().fuel) for(const d of f.codes.filter(x=>x.raw)) for(const [sub,what] of [[0x04,'conditions when it was stored'],[0x06,'counters']]){       // read-only: 19 04 / 19 06
+      if(!elm) break; const r=await uds(a,[0x19,sub,...d.raw,0xFF]); detail.push(`${fmtAddr(a)} ${d.c} · ${what}: ${r&&r.p?(r.p[0]===0x7F?nrc(r.p):hexs(r.p)+(r.partial?' (incomplete)':'')):'no reply'}`); }
   }
+  if(detail.length){ const e=document.createElement('details'); e.open=true; e.style.marginTop='8px'; e.innerHTML=`<summary>Raw fault details (for the report)</summary><div class="meta" style="font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere">${detail.map(esc).join('\n')}</div>`; $('scan').appendChild(e); }
   const p=document.createElement('div'); p.className='meta'; p.style.marginTop='8px';
   p.textContent=`${n} of ${mods.length} modules answered · ${total} fault code${total===1?'':'s'}. `+(P().addr==='bmw'
     ? 'BMW codes are hex (4 digits on E-series, 6 on F-series), as shown by INPA/ISTA; the link searches for them. Addresses are typical and may differ on your car.'
@@ -1545,7 +1561,7 @@ async function copyText(txt){
     document.body.appendChild(ta); ta.focus(); ta.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch(_){} ta.remove(); return ok; }
 }
 function flash(btn,ok){ const t=btn.dataset.label||btn.textContent; btn.dataset.label=t; btn.textContent=ok?'Copied ✓':'Copy failed'; setTimeout(()=>btn.textContent=t,1500); }
-['info','regenSignals','regenEvents','dpfBmw','fuelSignals','trimTable','snapOut','ecuVals','dtcs','scan','xout','sweep','log'].forEach(id=>{
+['info','regenSignals','regenEvents','dpfBmw','fuelSignals','trimTable','snapOut','ecuVals','dtcs','scan','scanFind','xout','sweep','log'].forEach(id=>{
   const el=$(id), w=document.createElement('div'); w.className='copywrap';
   el.parentNode.insertBefore(w,el); w.appendChild(el);
   const b=document.createElement('button'); b.className='copybtn'; b.textContent='Copy'; b.title='Copy the text in this box';
@@ -1556,7 +1572,7 @@ $('btnReport').onclick=async()=>{
   const sec=(t,id)=>{ const s=$(id).innerText.trim(); return s?`### ${t}\n${s}\n`:''; };
   const log=$('log').textContent.trim().split('\n').slice(-300).join('\n');
   const txt=[`OBD dash report · ${new Date().toISOString()} · car setting: ${$('car').selectedOptions[0].text}`,
-    sec('Connection','info'), sec('Check adapter / console','xout'), sec('Module scan','scan'), `### Supported PIDs\n${[...supported].sort().join(' ')}\n`,
+    sec('Connection','info'), sec('Check adapter / console','xout'), sec('Module scan','scan'), sec('Module search','scanFind'), P().fuel?sec('Fault codes (standard OBD)','dtcs')+Object.entries(state).filter(([,v])=>v!=null&&!isNaN(v)).map(([k,v])=>k+'='+(+v.toFixed(3))).join(' ')+'\n':'', `### Supported PIDs\n${[...supported].sort().join(' ')}\n`,
     ...(P().fuel ? [sec('Fuel signals','fuelSignals'), sec('Fuel trims','trimTable'), sec('Petrol / LPG snapshots','snapOut'), bmw.list.length?`### Engine values\n${bmw.list.map(w=>`${w.src||w.label} · ${w.label}: ${w.err||(w.val?hexs(w.val):'—')} ${w.err?'':fmtScaled(w)}`).join('\n')}\n`:''] : [sec('DPF signals','regenSignals'), P().postClean?sec('After DPF cleaning','pcList')+sec('','pcFaults'):'']),
     log?`### Adapter traffic (last 300 lines)\n${log}`:''].filter(Boolean).join('\n');
   flash($('btnReport'), await copyText(txt));

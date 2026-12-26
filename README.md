@@ -56,7 +56,7 @@ Open https://jmfreitas.github.io/obd2dash/ in Chrome and choose **Install app** 
 
 The easiest way on an Android phone: an app with the dashboard and the Wi-Fi bridge built in. Nothing else to install, and it works without internet.
 
-1. On the phone, open **[Releases → android-latest](https://github.com/jmfreitas/obd2dash/releases/tag/android-latest)**, download `bmwdash.apk` and open it. Allow your browser to install apps when Android asks. New versions install over the old one.
+1. On the phone, open **[Releases → android-latest](https://github.com/jmfreitas/obd2dash/releases/tag/android-latest)**, download `obd2dash.apk` and open it. Allow your browser to install apps when Android asks. New versions install over the old one.
 2. In the car: plug the adapter in, turn the ignition on, connect the phone to the adapter's Wi-Fi (answer "keep connection" if Android warns there's no internet).
 3. Open **obd2dash** and press **Connect Wi-Fi**.
 
