@@ -47,16 +47,16 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * bmwdash for Android: the dashboard in a WebView plus the Wi-Fi bridge built in.
+ * obd2dash for Android: the dashboard in a WebView plus the Wi-Fi bridge built in.
  * The page is served by the bridge at http://127.0.0.1:8765/ and its "Connect Wi-Fi" button
  * talks to the bridge exactly as it does with bmwdash_bridge.py on a computer.
  */
 public class MainActivity extends Activity {
-    private static final String TAG = "bmwdash";
+    private static final String TAG = "obd2dash";
     private static final int PORT = 8765;
     private static final String LOCAL_URL = "http://127.0.0.1:" + PORT + "/";
     /** Newer dashboard versions are fetched from here when the phone has internet. */
-    private static final String PAGES_URL = "https://jmfreitas.github.io/bmwdash/index.html";
+    private static final String PAGES_URL = "https://jmfreitas.github.io/obd2dash/index.html";
 
     private WebView web;
     private BridgeServer bridge;
@@ -233,7 +233,7 @@ public class MainActivity extends Activity {
         public boolean copyText(String text) {
             runOnUiThread(() -> {
                 ClipboardManager cb = getSystemService(ClipboardManager.class);
-                if (cb != null) cb.setPrimaryClip(ClipData.newPlainText("bmwdash", text));
+                if (cb != null) cb.setPrimaryClip(ClipData.newPlainText("obd2dash", text));
             });
             return true;
         }

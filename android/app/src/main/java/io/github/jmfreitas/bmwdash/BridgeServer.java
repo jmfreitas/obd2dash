@@ -26,7 +26,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 /**
- * The bmwdash Wi-Fi bridge, built into the app. Same protocol as bmwdash_bridge.py:
+ * The obd2dash Wi-Fi bridge, built into the app. Same protocol as bmwdash_bridge.py:
  *
  *   dashboard (WebView)  <-- WebSocket ws://127.0.0.1:8765/?target=auto -->  this  <-- TCP -->  ELM327 adapter
  *

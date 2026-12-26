@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "bmwdash"
+rootProject.name = "obd2dash"
 include(":app")

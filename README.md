@@ -1,8 +1,8 @@
-# bmwdash
+# obd2dash
 
 A live dashboard for a **BMW E87 118d (N47)**, a **Nissan Qashqai J10 1.5 dCi (K9K)** and a **Dacia Duster II 1.0 TCe LPG (H4D)**, running in the browser and talking to the car through an ELM327 OBD-II adapter.
 
-**Open it:** https://jmfreitas.github.io/bmwdash/
+**Open it:** https://jmfreitas.github.io/obd2dash/
 
 ## Which car
 
@@ -52,9 +52,9 @@ Leave the address box on `auto`, or type the adapter's address if you know it (m
 
 The easiest way on an Android phone: an app with the dashboard and the Wi-Fi bridge built in. Nothing else to install, and it works without internet.
 
-1. On the phone, open **[Releases → android-latest](https://github.com/jmfreitas/bmwdash/releases/tag/android-latest)**, download `bmwdash.apk` and open it. Allow your browser to install apps when Android asks. New versions install over the old one.
+1. On the phone, open **[Releases → android-latest](https://github.com/jmfreitas/obd2dash/releases/tag/android-latest)**, download `bmwdash.apk` and open it. Allow your browser to install apps when Android asks. New versions install over the old one.
 2. In the car: plug the adapter in, turn the ignition on, connect the phone to the adapter's Wi-Fi (answer "keep connection" if Android warns there's no internet).
-3. Open **bmwdash** and press **Connect Wi-Fi**.
+3. Open **obd2dash** and press **Connect Wi-Fi**.
 
 The app sends adapter traffic over Wi-Fi even when mobile data is on, keeps the screen on, saves trip logs (CSV) to Downloads, and fetches newer dashboard versions from GitHub Pages when the phone has internet. Bluetooth adapters aren't supported in the app; use Chrome for those.
 
