@@ -282,6 +282,7 @@ const PIDS = {
   '70':{k:'boostAct',lbl:'Turbo pressure',u:'bar',f:(a,b,x)=>{ state.boostCmd=x.length>=5&&(x[0]&1)?t16(x,1)/3200:NaN; return x.length>=5&&(x[0]&2)?t16(x,3)/3200:NaN; },d:2,only:'petrol'},
   '72':{k:'wg',lbl:'Wastegate',u:'%',f:(a,b,x)=>x.length>=3?(x[0]&2?x[2]:x[0]&1?x[1]:NaN)*100/255:NaN,d:0,only:'petrol'},
   '87':{k:'map87',f:(a,b,x)=>x.length>=3&&(x[0]&1)?t16(x,1)/32:NaN,only:'petrol'},      // manifold pressure, 1/32 kPa: finer than PID 0B
+  '9E':{k:'exhKg',f:(a,b)=>(a*256+b)/5,only:'petrol'},                                 // exhaust mass flow, kg/h
   '9D':{k:'fuelGs',f:(a,b)=>(a*256+b)/50,only:'petrol'},
   'A6':{k:'odo',lbl:'Odometer',u:'km',f:(a,b,x)=>x.length>=4?(t16(x,0)*65536+t16(x,2))/10:NaN,d:0,slow:1,only:'petrol'},
   '8B':{k:'regen8b',f:(a,b,x)=>x.length>=2&&(x[0]&1)?(x[1]&1):NaN,slow:1},
@@ -626,7 +627,7 @@ function demoTransport(){
   const simP=()=>{ const s=secs(), v=sim(), idle=s%60<18, speed=idle?0:v.speed, rpm=idle?850:Math.min(5500,1000+speed*(speed<30?70:speed<60?42:26)), lpg=lpgOn();
     const boost=idle?1.0:1+v.thr/100*0.9; return {...v,speed,rpm,lpg,boost,cool:Math.min(90,60+s*2),mapP:idle?33:Math.min(190,35+v.thr*1.5),gs:idle?0.17:0.3+v.thr*0.035}; };
   const h=(n,b=1)=>{n=Math.max(0,Math.round(n)); return b===2?[(n>>8)&255,n&255].map(hx).join(' '):hx(n&255);};
-  const sup=P().fuel ? ['03','04','05','06','07','0B','0C','0D','0E','0F','11','24','4F','78','7A','7C','87','2F','33','3C','42','44','46','51','5C','62','63','70','72','9D','A6']
+  const sup=P().fuel ? ['03','04','05','06','07','0B','0C','0D','0E','0F','11','24','4F','9E','78','7A','7C','87','2F','33','3C','42','44','46','51','5C','62','63','70','72','9D','A6']
     : Object.keys(PIDS).filter(p=>!PIDS[p].only&&!['8B','0E','06','07','5C','7A'].includes(p));
   const mask=base=>{ let m=0n; for(let i=1;i<=32;i++){ const p=hx(base+i); if(sup.includes(p)||(i===32&&base<0xA0)) m|=1n<<BigInt(32-i);} return m.toString(16).padStart(8,'0').match(/../g).join(' ');};
   let dHdr='7DF', dPend=[], dCaf=true, dCea=null, dEcho=true, dH1=false;
@@ -717,9 +718,9 @@ function demoTransport(){
       else if(cmd==='07') r=P().fuel?'47 01 03 02':'47 00';
       else if(cmd==='04') r='44';
       else if(P().fuel&&cmd.startsWith('01')){ const p=cmd.slice(2), v=simP(), m={
-        '03':'02 00','04':h(v.load*2.55),'05':h(v.cool+40),'06':h(128+(v.lpg?4:1)*1.28+Math.random()*3-1.5),'07':h(128+(v.lpg?8:-1)*1.28),'0B':h(v.mapP/10),'4F':'00 00 00 FF','87':'01 '+h(v.mapP*32,2)+' 00 00','7A':'01 00 64 00 00 00 00','7C':'03 '+h((480+v.thr+40)*10,2)+' '+h(5000,2)+' 01 90','78':'07 '+h((600+v.thr+40)*10,2)+' 13 88 13 88 01 90','0C':h(v.rpm*4,2),'0D':h(v.speed),'0E':h((18+64)*2),'0F':h(70),'11':h(v.thr*2.55),
+        '03':v.lpg?'00 00':'02 00','04':h(v.load*2.55),'05':h(v.cool+40),'06':h(128+(v.lpg?4:1)*1.28+Math.random()*3-1.5),'07':h(128+(v.lpg?8:-1)*1.28),'0B':h(v.mapP/10),'4F':'00 00 00 FF','87':'01 '+h(v.mapP*32,2)+' 00 00','7A':'01 00 64 00 00 00 00','7C':'03 '+h((480+v.thr+40)*10,2)+' '+h(5000,2)+' 01 90','78':'07 '+h((600+v.thr+40)*10,2)+' 13 88 13 88 01 90','0C':h(v.rpm*4,2),'0D':h(v.speed),'0E':h((18+64)*2),'0F':h(70),'11':h(v.thr*2.55),
         '24':h(32768+Math.random()*800-400,2)+' 80 00','2F':h(140),'33':h(101),'3C':h((620+v.thr*2+40)*10,2),'42':h(14100,2),'44':'80 00','46':h(55),'51':h(v.lpg?12:9),'5C':h(v.cool+44),
-        '62':h(125+v.thr*0.9),'63':'00 A0','70':'03 '+h((v.boost+0.01)*3200,2)+' '+h(v.boost*3200,2)+' 00 00 00 00 00','72':'03 '+h(v.thr*2)+' '+h(v.thr*2)+' 00 00','9D':h(v.gs*50,2)+' 00 00','A6':h(12,2)+' '+h(21000,2)};
+        '62':h(125+v.thr*0.9),'63':'00 A0','70':'03 '+h((v.boost+0.01)*3200,2)+' '+h(v.boost*3200,2)+' 00 00 00 00 00','72':'03 '+h(v.thr*2)+' '+h(v.thr*2)+' 00 00','9D':h(v.lpg?0:v.gs*50,2)+' 00 00','9E':h(v.gs*3.6*15.7*5,2),'A6':h(12,2)+' '+h(21000,2)};
         r=m[p]?`41 ${p} ${m[p]}`:'NO DATA'; }
       else if(cmd.startsWith('01')){ const p=cmd.slice(2), m={
         '0C':h(v.rpm*4,2),'0D':h(v.speed),'05':h(v.cool+40),'0F':h(28+40),'46':h(17+40),'11':h(v.thr*2.55),
@@ -790,7 +791,7 @@ async function init(){
 async function loop(){
   let cycle=0, si=0, last=performance.now(), rate=0;
   while(running){
-    const act=Object.entries(PIDS).filter(([p])=>pidOn(p)), isSlow=(p,d)=>d.slow||P().fuel&&['78','7C','0E','24'].includes(p), fast=act.filter(([p,d])=>!isSlow(p,d)).map(([p])=>p), slow=act.filter(([p,d])=>isSlow(p,d)).map(([p])=>p);
+    const act=Object.entries(PIDS).filter(([p])=>pidOn(p)), isSlow=(p,d)=>d.slow||P().fuel&&(['78','7C','0E','24'].includes(p)||p==='0B'&&supported.has('87')||fuelNow==='lpg'&&['5E','9D'].includes(p)), fast=act.filter(([p,d])=>!isSlow(p,d)).map(([p])=>p), slow=act.filter(([p,d])=>isSlow(p,d)).map(([p])=>p);
     if(!act.length) await sleep(200);
     const list=[...fast]; if(slow.length) list.push(slow[si++%slow.length]);
     for(const p of list){ if(!running) return;
@@ -802,12 +803,20 @@ async function loop(){
     const now=performance.now(); rate=rate*0.8+0.2*(1000/(now-last)); last=now; $('hz').textContent=rate.toFixed(1)+' updates/s';
   }
 }
+let lphEst=false, lphWasEst=false;
 function derive(){
   state.boost = state.map!=null ? (state.map-(state.baro??101))/100 : null;
   if(P().fuel){
     if(state.map87>5) state.map = state.map87;
     state.torque = state.tqPct!=null&&state.tqRef>0 ? state.tqPct*state.tqRef/100 : null;
-    if(state.fuelGs!=null) state.lph = state.fuelGs*3600/(fuelNow==='lpg'?540:745);      // g/s → litres: LPG ≈ 540 g/L, petrol ≈ 745 g/L
+    const moving=state.rpm>400, flow=state.fuelGs>0?state.fuelGs*3600/(fuelNow==='lpg'?540:745):null;      // g/s → litres: LPG ≈ 540 g/L, petrol ≈ 745 g/L
+    lphEst=false;
+    if(flow) state.lph=flow;
+    else if(fuelNow==='lpg'&&moving&&!(state.lph>0&&stateTs.lph>Date.now()-15000&&!lphWasEst)){                       // 0 reported while running on gas: not real
+      if(state.exhKg>0){ state.lph=state.exhKg/(1+15.6)/0.54; lphEst=true; } else state.lph=NaN; }                    // LPG burns with ≈15.6 kg of air per kg
+    lphWasEst=lphEst;
+  }
+  for(const k of ['lph','cons']){ const l=document.querySelector('#t_'+k+' .lbl'); if(l) l.textContent=tileDefs[k].lbl+(P().fuel&&lphEst?' (est.)':'');
   }
   state.cons = state.lph!=null && !isNaN(state.lph) && state.speed>3 ? state.lph/state.speed*100 : null;
 }
@@ -1126,6 +1135,7 @@ const kwpPresent = s=>((s>>5)&3)===3;
 const kwpStatus = s=>{ const x=(s>>5)&3; return x===3?'present now':x===1?'stored, not present now':x===2?'intermittent':'status '+hx(s); };
 async function readModuleFaults(a){
   let r=await uds(a,[0x19,0x02,0x0C]);
+  if(!r&&P().fuel){ await elm.send('ATSTFF'); for(let i=0;i<2&&!r;i++) r=await uds(a,[0x19,0x02,0x0C]); await elm.send('ATST32'); }      // busy module (engine running): wait longer, up to 1 s
   if(r&&r.p&&r.p[0]===0x59){ const out=[]; for(let i=3;i+3<r.p.length;i+=4) out.push({c:P().fuel?decodeDtc(r.p[i],r.p[i+1])+'-'+hx(r.p[i+2]):r.p.slice(i,i+3).map(hx).join(''),s:r.p[i+3],uds:1,raw:r.p.slice(i,i+3)}); return {codes:out,partial:r.partial}; }
   const r2=await uds(a,[0x18,0x02,0xFF,0xFF]);            // E-series (KWP2000) fault read
   if(r2&&r2.p&&r2.p[0]===0x58){ const out=[]; for(let i=2;i+2<r2.p.length;i+=3) out.push({c:hx(r2.p[i])+hx(r2.p[i+1]),s:r2.p[i+2]}); return {codes:out,partial:r2.partial}; }
@@ -1141,6 +1151,8 @@ async function readModuleFaults(a){
 const FTB={0x11:'shorted to ground',0x12:'shorted to battery',0x13:'open circuit',0x14:'shorted to ground or open',0x15:'shorted to battery or open',0x16:'voltage too low',0x17:'voltage too high',0x22:'signal above maximum',0x24:'signal stuck high',0x87:'missing message',0x96:'internal component fault'};
 const udsStatus=s=>[s&1?'<span class="chg">present now</span>':s&8?'stored, not present now':'',s&4&&!(s&8)?'pending':'',s&0x10&&s!==0xFF?'not re-tested since cleared':s&0x40?'not tested since start':'',s&0x80?'<span class="chg">asks for warning light</span>':''].filter(Boolean).join(' · ')+` (${hx(s)})`;
 const dtcText=d=>P().fuel&&d.raw?[DTC_NOTE[d.c.slice(0,5)],FTB[d.raw[2]]].filter(Boolean).join(' · '):'';
+// Renault freeze-frame data item F0 D0 holds the odometer (3 bytes); only believed when it fits this car's odometer
+function faultKm(p){ for(let i=8;i+4<p.length;i++) if(p[i]===0xF0&&p[i+1]===0xD0){ const v=p[i+2]*65536+t16(p,i+3); if(v>0&&state.odo>0&&v<=state.odo+5) return ` → at about ${v.toLocaleString()} km (${Math.round(state.odo-v).toLocaleString()} km ago)`; } return ''; }
 async function scanModules(){
   const mods=car().mods, detail=[];
   $('scan').innerHTML='<table class="xt"><thead><tr><th>Addr</th><th>Module</th><th>Status</th><th>Fault codes</th></tr></thead><tbody></tbody></table>';
@@ -1159,7 +1171,7 @@ async function scanModules(){
       ? f.codes.map(d=>`<span class="code"><a href="https://www.google.com/search?q=${encodeURIComponent(P().brand+' '+(P().addr==='bmw'?short:P().search)+' '+d.c)}" target="_blank" rel="noopener">${d.c}</a></span> <span class="meta">${dtcText(d)?esc(dtcText(d))+' — ':''}${d.uds?udsStatus(d.s):kwpStatus(d.s)+' ('+hx(d.s)+')'}</span>`).join('<br>')+(f.partial?'<br><span class="meta">(list cut short)</span>':'')
       : '<span class="ok">none</span>';
     if(P().fuel) for(const d of f.codes.filter(x=>x.raw)) for(const [sub,what] of [[0x04,'conditions when it was stored'],[0x06,'counters']]){       // read-only: 19 04 / 19 06
-      if(!elm) break; const r=await uds(a,[0x19,sub,...d.raw,0xFF]); detail.push(`${fmtAddr(a)} ${d.c} · ${what}: ${r&&r.p?(r.p[0]===0x7F?nrc(r.p):hexs(r.p)+(r.partial?' (incomplete)':'')):'no reply'}`); }
+      if(!elm) break; const r=await uds(a,[0x19,sub,...d.raw,0xFF]); detail.push(`${fmtAddr(a)} ${d.c} · ${what}: ${r&&r.p?(r.p[0]===0x7F?nrc(r.p):hexs(r.p)+(r.partial?' (incomplete)':'')):'no reply'}${sub===4&&r&&r.p?faultKm(r.p):''}`); }
   }
   if(detail.length){ const e=document.createElement('details'); e.open=true; e.style.marginTop='8px'; e.innerHTML=`<summary>Raw fault details (for the report)</summary><div class="meta" style="font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere">${detail.map(esc).join('\n')}</div>`; $('scan').appendChild(e); }
   const p=document.createElement('div'); p.className='meta'; p.style.marginTop='8px';
@@ -1353,7 +1365,7 @@ function updateFuel(){
 function accTrims(){
   if(!P().fuel||!fuelNow||expert) return;
   const st=state.stft, lt=state.ltft, ok=v=>v!=null&&!isNaN(v);
-  if(!ok(st)||!ok(lt)||!(state.rpm>500)||!(state.coolant>=70)||Date.now()-fuelSince<10000||(ok(state.fsys)&&state.fsys!==2)) return;
+  if(!ok(st)||!ok(lt)||!(state.rpm>500)||!(state.coolant>=70)||Date.now()-fuelSince<10000||(state.fsys>0&&state.fsys!==2)) return;
   const k=fuelNow+(state.speed>20?'Drive':state.speed<2?'Idle':''); if(!/Drive|Idle/.test(k)) return;
   const a=trimAcc[k]||(trimAcc[k]={n:0,s:0,l:0}); a.n++; a.s+=st; a.l+=lt;
 }
