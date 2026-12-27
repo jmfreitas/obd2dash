@@ -135,6 +135,19 @@ body.novar .w{--lvl:0 !important}
 .w.on .wv{color:var(--warn)}
 .w.na .wv{color:var(--dim)}
 #driveHint{margin-top:10px}
+#alarmBar{position:sticky;top:0;z-index:20;display:flex;flex-direction:column;gap:6px;margin:0 0 12px;padding-top:2px;background:var(--bg)}
+.al{display:flex;align-items:center;gap:10px;border-radius:10px;padding:8px 8px 8px 12px;border:1px solid var(--warn);background:color-mix(in srgb,var(--warn) 16%,var(--panel));font-size:14px}
+.al.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,var(--panel))}
+.al .ai{font-size:18px} .al .at{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .al .ad{color:var(--dim)} .al .as{color:var(--dim);font-size:12px;white-space:nowrap}
+.al .ah{width:32px;height:32px;font-size:14px}
+.alMore{align-self:flex-start;font-size:12px;padding:4px 10px}
+#drive,#alarmBar,#alarmBox,.al{min-width:0;max-width:100%}
+#alarmBox{margin-top:16px} #alarmList{margin-top:8px;overflow:auto;max-width:100%}
+@media (max-width:600px){ .al .ad,table.alt th:nth-child(6),table.alt td:nth-child(6){display:none} .al .as{font-size:11px} }
+table.alt td{vertical-align:top} table.alt tr.on td{background:color-mix(in srgb,var(--warn) 7%,transparent)}
+.aldot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--warn);margin-top:5px} .aldot.bad{background:var(--bad)} .aldot.norm{background:transparent;border:2px solid var(--warn)}
+.w .wn{display:none;font-size:12px;color:var(--warn);margin-top:4px} .w.norm .wn{display:block}
+.w .wl .nmk{display:none;color:var(--warn)} .w.norm .wl .nmk{display:inline}
 #drawerBg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:40}
 #drawer{position:fixed;top:0;right:0;bottom:0;width:min(390px,94vw);background:var(--panel);border-left:1px solid var(--line);z-index:41;overflow:auto;padding:16px;
    transform:translateX(105%);transition:transform .25s;display:flex;flex-direction:column;gap:10px}
@@ -185,9 +198,11 @@ body.drawer #drawer{transform:none} body.drawer #drawerBg{display:block}
 
 <main>
   <section id="drive">
+    <div id="alarmBar" style="display:none"></div>
     <div id="chips" class="chips"></div>
     <div id="wgrid" class="wgrid"></div>
     <div class="meta" id="driveHint"></div>
+    <div id="alarmBox" class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Alarms this trip <span class="meta" id="alarmCount"></span></h3><button id="btnAlarmCopy">Copy</button></div><div id="alarmList"></div></div>
   </section>
 
   <section class="gauges">
@@ -939,6 +954,7 @@ async function dtcMode(mode){
 }
 async function readDtcs(){
   const codes=await dtcMode('03'), pend=P().fuel?await dtcMode('07'):new Set();
+  try{ dtcFeed(codes,pend); }catch(e){}
   const row=(c,t)=>`<div class="dtc"><b>${c}</b>${t}${P().fuel&&DTC_NOTE[c]?`<span class="meta">${DTC_NOTE[c]}</span>`:''}<a href="https://www.google.com/search?q=${encodeURIComponent(P().search+' '+c)}" target="_blank" rel="noopener" style="color:var(--accent2)">look up</a></div>`;
   $('dtcs').innerHTML = (codes.size ? [...codes].map(c=>row(c,'')).join('') : '<span style="color:var(--ok)">No stored fault codes.</span>')
     + [...pend].filter(c=>!codes.has(c)).map(c=>row(c,'<span class="vote none">pending</span>')).join('');
@@ -1655,7 +1671,7 @@ $('btnReport').onclick=async()=>{
   const sec=(t,id)=>{ const s=$(id).innerText.trim(); return s?`### ${t}\n${s}\n`:''; };
   const log=$('log').textContent.trim().split('\n').slice(-300).join('\n');
   const txt=[`OBD dash report · ${new Date().toISOString()} · car setting: ${$('car').selectedOptions[0].text}`,
-    sec('Connection','info'), (()=>{ const t=tripText(); return t?`### Trip min / max (since ${new Date(tripStart).toLocaleString()})\n${t}\n`:''; })(), sec('Check adapter / console','xout'), sec('Module scan','scan'), sec('Module search','scanFind'), P().fuel?sec('Fault codes (standard OBD)','dtcs')+Object.entries(state).filter(([,v])=>v!=null&&!isNaN(v)).map(([k,v])=>k+'='+(+v.toFixed(3))).join(' ')+'\n':'', `### Supported PIDs\n${[...supported].sort().join(' ')}\n`,
+    sec('Connection','info'), (()=>{ const t=tripText(); return t?`### Trip min / max (since ${new Date(tripStart).toLocaleString()})\n${t}\n`:''; })(), (()=>{ const t=alarmsText(); return t?`### Alarms this trip\n${t}\n`:''; })(), sec('Check adapter / console','xout'), sec('Module scan','scan'), sec('Module search','scanFind'), P().fuel?sec('Fault codes (standard OBD)','dtcs')+Object.entries(state).filter(([,v])=>v!=null&&!isNaN(v)).map(([k,v])=>k+'='+(+v.toFixed(3))).join(' ')+'\n':'', `### Supported PIDs\n${[...supported].sort().join(' ')}\n`,
     ...(P().fuel ? [sec('Fuel signals','fuelSignals'), sec('Fuel trims','trimTable'), sec('Petrol / LPG snapshots','snapOut'), bmw.list.length?`### Engine values\n${bmw.list.map(w=>`${w.src||w.label} · ${w.label}: ${w.err||(w.val?hexs(w.val):'—')} ${w.err?'':fmtScaled(w)}`).join('\n')}\n`:''] : [sec('DPF signals','regenSignals'), P().postClean?sec('After DPF cleaning','pcList')+sec('','pcFaults'):'']),
     log?`### Adapter traffic (last 300 lines)\n${log}`:''].filter(Boolean).join('\n');
   flash($('btnReport'), await copyText(txt));
@@ -1768,7 +1784,7 @@ function driveProfile(){
   pins=new Set(store.get('obdPins_'+curCar(), []));
   const saved=(()=>{ try{ return JSON.parse(sessionStorage.getItem('obdTrip')||'null'); }catch(e){ return null; } })();
   if(saved&&saved.car===curCar()){ wStats=saved.stats||{}; tripStart=saved.start||Date.now(); } else { wStats={}; tripStart=Date.now(); }
-  wOrder=WIDGETS.map(w=>w.id); lastSort=0;
+  wOrder=WIDGETS.map(w=>w.id); lastSort=0; alLoad();
   renderChips(); driveRender(true);
 }
 function renderChips(){
@@ -1791,7 +1807,7 @@ $('wgrid').addEventListener('dblclick',e=>{
 function wEl(w){
   if(wEls[w.id]) return wEls[w.id];
   const el=document.createElement('div'); el.className='w'+(w.big?' big':''); el.dataset.id=w.id;
-  el.innerHTML=`<div class="wl"><span>${esc(w.title)}</span><span class="pin" title="pinned">📌</span></div><div class="wv">—</div><div class="wsub"></div><div class="wmm"></div>`+(w.rng?'<div class="bar"><i></i><b class="mn"></b><b class="mx"></b></div>':'');
+  el.innerHTML=`<div class="wl"><span>${esc(w.title)}</span><span><span class="nmk" title="outside its normal range">⚠</span> <span class="pin" title="pinned">📌</span></span></div><div class="wv">—</div><div class="wsub"></div><div class="wn"></div><div class="wmm"></div>`+(w.rng?'<div class="bar"><i></i><b class="mn"></b><b class="mx"></b></div>':'');
   return wEls[w.id]=el;
 }
 // variation: exponential average of how fast the value moves, as a share of its range per second (≈10 s memory)
@@ -1816,6 +1832,8 @@ function driveRender(force){
   if(!force&&now-lastTick<400) return; lastTick=now;
   const vis=WIDGETS.filter(wVisible), grid=$('wgrid');
   for(const w of WIDGETS){ const r=wRead(w); w._r=r; if(running) wTrack(w,r,now); }
+  if(running) alarmTick(now); else if([...AL.cur.values()].some(e=>e.pending||e.kind==='limit'||e.kind==='normal')) alStopLive();
+  renderAlarms();
   // order: pinned first; dynamic = most change first, re-sorted every 5 s, in coarse steps so small differences don't shuffle
   const dyn=store.get('obdOrder','dynamic')==='dynamic';
   if(force||now-lastSort>5000){
@@ -1833,7 +1851,9 @@ function driveRender(force){
   for(const w of vis){
     const el=wEl(w), r=w._r||{}, st=wStats[w.id]||{}, v=r.v, vEl=el.querySelector('.wv');
     el.classList.toggle('pinned',pins.has(w.id));
-    el.className='w'+(w.big?' big':'')+(pins.has(w.id)?' pinned':'')+(r.cls?' '+r.cls:'')+((w.text?r.t==null:!isNum(v))?' na':'');
+    const nm=normMark(w);
+    el.className='w'+(w.big?' big':'')+(pins.has(w.id)?' pinned':'')+(r.cls?' '+r.cls:'')+((w.text?r.t==null:!isNum(v))?' na':'')+(nm?' norm':'');
+    el.querySelector('.wn').textContent=nm?`⚠ outside normal since ${hhmm(nm.start)} · ${nm.hi>nm.norm.max?'highest '+fmtNum(w,nm.hi):'lowest '+fmtNum(w,nm.lo)} · ${normTxt(nm.norm)}`:'';
     el.style.setProperty('--lvl', running?wLevel(w.id).toFixed(2):0);
     if(w.text){ vEl.className='wv txt'; vEl.textContent=r.t==null?'—':r.t; }
     else vEl.innerHTML=(isNum(v)?fmtNum(w,v):'—')+(w.u?`<small>${esc(w.u)}</small>`:'');
@@ -1850,8 +1870,10 @@ function driveRender(force){
 }
 setInterval(()=>driveRender(false),500);
 
-function newTrip(){ wStats={}; tripStart=Date.now(); try{ sessionStorage.removeItem('obdTrip'); }catch(e){} driveRender(true); }
+function newTrip(){ wStats={}; tripStart=Date.now(); try{ sessionStorage.removeItem('obdTrip'); }catch(e){}
+  AL.log=AL.log.filter(e=>e.active&&(e.kind==='fault'||e.kind==='conn')); for(const [k,e] of [...AL.cur]) if(!AL.log.includes(e)) AL.cur.delete(k); alSave(); driveRender(true); }
 function driveOnConnect(){
+  alarmsOnConnect();
   if(Date.now()-tripStart>30*60000 && !Object.keys(wStats).length) tripStart=Date.now();
   renderChips(); driveRender(true);
   // engine-module widgets need the watch loop: start it once the connection has settled
@@ -1860,6 +1882,129 @@ function driveOnConnect(){
 function tripText(){
   return WIDGETS.filter(w=>!w.text&&wStats[w.id]&&isNum(wStats[w.id].min)).map(w=>`${w.title}: min ${fmtNum(w,wStats[w.id].min)} · max ${fmtNum(w,wStats[w.id].max)} ${w.u||''}`).join('\n');
 }
+
+// ================= Alarms (bar on top + list at the end) and normal ranges per widget / car =================
+// Bar: limit warnings (orange / red), fault codes, lost connection. List: everything this trip, "out of normal" included.
+const AL_ON=3000, AL_OFF=10000, NORM_ON=5000;                  // a condition must last this long to start / be gone this long to end
+const ALARM_GATE={ p_ecuV:()=>state.rpm>400, p_dpfT:()=>regenNow!==true, p_egt:()=>regenNow!==true, b_temp:()=>regenNow!==true };
+// Normal ranges: starting values per car (editing in Settings and learning from trips are in the backlog).
+// cond: warm = coolant ≥ 70 °C for 2 min · run = engine running · idle = running and standing still · move = moving
+const NORMALS_BASE={ p_coolant:{min:80,max:105,cond:'warm'}, p_oil:{min:80,max:125,cond:'warm'}, p_iat:{min:-30,max:60,cond:'move'},
+  p_ecuV:{min:12.6,max:14.8,cond:'run'}, p_stft:{min:-10,max:10,cond:'warm'}, p_ltft:{min:-10,max:10,cond:'warm'} };
+const NORMALS_CAR={ e87:{p_coolant:{min:80,max:110,cond:'warm'}, rpm:{min:650,max:1000,cond:'idle'}},
+  j10:{rpm:{min:700,max:1000,cond:'idle'}}, dus2:{rpm:{min:700,max:1100,cond:'idle'}} };
+const COND_TXT={warm:'engine warm',run:'engine running',idle:'idling',move:'moving'};
+let AL={cur:new Map(), log:[]}, alExpand=false, warmSince=0, idleSince=0;
+const normals=()=>Object.assign({}, NORMALS_BASE, NORMALS_CAR[curCar()]||{}, store.get('obdNormals_'+curCar(),{}));
+function condOk(c,now){
+  if(!c) return true;
+  if(c==='run') return state.rpm>400;
+  if(c==='move') return state.speed>5;
+  if(c==='warm') return warmSince>0 && now-warmSince>=120000;
+  if(c==='idle') return idleSince>0 && now-idleSince>=5000;
+  return true;
+}
+const hhmm=t=>new Date(t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+function alSave(){ try{ sessionStorage.setItem('obdAlarms',JSON.stringify({car:curCar(),log:AL.log.slice(-200)})); }catch(e){} }
+function alLoad(){
+  AL={cur:new Map(), log:[]};
+  try{ const s=JSON.parse(sessionStorage.getItem('obdAlarms')||'null'); if(s&&s.car===curCar()) AL.log=s.log||[]; }catch(e){}
+  for(const e of AL.log) if(e.active){ if(e.kind==='fault'||e.kind==='conn') AL.cur.set(e.key,e); else { e.active=false; e.end=e.end||Date.now(); } }
+}
+function alStart(key,info,start){
+  const e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), key, kind:info.kind, sev:info.sev, title:info.title, detail:info.detail||'',
+           unit:info.unit||'', start, end:null, active:true, hidden:false, lo:info.v, hi:info.v, v:info.v, d:info.d, norm:info.norm};
+  AL.log.push(e); AL.cur.set(key,e); alSave(); return e;
+}
+function alUpdate(e,info){
+  if(isNum(info.v)){ e.v=info.v; e.lo=isNum(e.lo)?Math.min(e.lo,info.v):info.v; e.hi=isNum(e.hi)?Math.max(e.hi,info.v):info.v; }
+  if(info.sev==='bad'&&e.sev!=='bad'){ e.sev='bad'; e.hidden=false; alSave(); }          // got worse: show it again
+  if(info.detail) e.detail=info.detail;
+}
+function alEnd(key,t,why){ const e=AL.cur.get(key); if(!e) return; AL.cur.delete(key); if(e.pending) return; e.active=false; e.end=t||Date.now(); if(why) e.why=why; alSave(); }
+// continuous conditions (limits, normal ranges): start after `on` ms, end after AL_OFF ms back to normal
+function alCond(key,isOn,info,now,on){
+  let e=AL.cur.get(key);
+  if(isOn){
+    if(!e){ AL.cur.set(key,{key,pending:true,since:now}); return; }
+    if(e.pending){ if(now-e.since>=on) alStart(key,info,e.since); return; }
+    e.off=0; alUpdate(e,info); return;
+  }
+  if(!e) return;
+  if(e.pending){ AL.cur.delete(key); return; }
+  if(!e.off) e.off=now; else if(now-e.off>=AL_OFF) alEnd(key,e.off);
+}
+// one-shot states (fault codes, connection): on now, off when a later read no longer has them
+function alSet(key,info){ const e=AL.cur.get(key); if(e&&!e.pending){ alUpdate(e,info); return; } alStart(key,info,Date.now()); }
+
+function alarmTick(now){
+  if(state.coolant>=70){ if(!warmSince) warmSince=now; } else warmSince=0;
+  if(state.rpm>400&&state.speed<=1&&state.rpm<1300){ if(!idleSince) idleSince=now; } else idleSince=0;
+  const N=normals();
+  for(const w of WIDGETS){
+    if(w.text) continue;
+    const r=w._r||{}, v=r.v, gate=ALARM_GATE[w.id];
+    const lim=(r.cls==='warn'||r.cls==='bad') && (!gate||gate());
+    alCond('l:'+w.id, lim, {kind:'limit', sev:r.cls, title:w.title, v, d:w.d, unit:w.u, detail:r.sub||''}, now, AL_ON);
+    const n=N[w.id];
+    if(n){ const out=isNum(v)&&condOk(n.cond,now)&&(v<n.min||v>n.max);
+      alCond('n:'+w.id, out, {kind:'normal', sev:'warn', title:w.title, v, d:w.d, unit:w.u, norm:n}, now, NORM_ON); }
+  }
+}
+function alStopLive(){ const t=Date.now(); for(const [k,e] of [...AL.cur]) if(e.pending||e.kind==='limit'||e.kind==='normal') alEnd(k,t,e.pending?'':'disconnected'); }
+
+// ---- fault codes feed ----
+function dtcFeed(codes,pend){
+  const seen=new Set();
+  for(const c of codes){ seen.add('dtc:'+c); alSet('dtc:'+c,{kind:'fault',sev:'bad',title:'Fault code '+c,detail:(P().fuel&&DTC_NOTE[c])||'stored in the engine (OBD)'}); }
+  for(const c of pend) if(!codes.has(c)){ seen.add('dtc:'+c); alSet('dtc:'+c,{kind:'fault',sev:'warn',title:'Pending code '+c,detail:(P().fuel&&DTC_NOTE[c])||'not confirmed yet (OBD)'}); }
+  for(const k of [...AL.cur.keys()]) if(k.startsWith('dtc:')&&!seen.has(k)) alEnd(k,null,'no longer reported');
+}
+function modFeed(a,res){
+  if(!res||res.err||!res.codes) return;
+  const name=((P().mods||[]).find(m=>m[0]===a)||[])[1]||('module '+a), seen=new Set();
+  for(const d of res.codes){ const now=d.uds?(d.s&1):kwpPresent(d.s); if(!now) continue;
+    const k='mod:'+a+':'+d.c; seen.add(k); alSet(k,{kind:'fault',sev:'bad',title:'Fault '+d.c+' present now',detail:name+(typeof dtcText==='function'&&dtcText(d)?' · '+dtcText(d):'')}); }
+  for(const k of [...AL.cur.keys()]) if(k.startsWith('mod:'+a+':')&&!seen.has(k)) alEnd(k,null,'no longer present');
+}
+{ const _rmf=readModuleFaults; readModuleFaults=async function(a){ const r=await _rmf(a); try{ modFeed(a,r); }catch(e){} return r; }; }
+{ const _ss=setStatus; setStatus=function(t,cls){ _ss(t,cls); if(cls==='err'&&/lost/i.test(t)) alSet('conn',{kind:'conn',sev:'bad',title:t,detail:'values stopped updating'}); }; }
+let dtcTimer=null;
+async function autoDtc(){ if(!running||expert) return; try{ const codes=await dtcMode('03'), pend=P().fuel?await dtcMode('07'):new Set(); dtcFeed(codes,pend); }catch(e){} }
+function alarmsOnConnect(){
+  alEnd('conn',null,'reconnected');
+  clearInterval(dtcTimer); setTimeout(autoDtc,8000); dtcTimer=setInterval(autoDtc,5*60000);
+}
+
+// ---- rendering ----
+const alVal=e=>{ if(!isNum(e.v)) return ''; const f=x=>(+x).toLocaleString(undefined,{maximumFractionDigits:e.d??1}); return f(e.v)+(e.unit?' '+e.unit:''); };
+const alRange=e=>{ if(!isNum(e.lo)) return ''; const f=x=>(+x).toLocaleString(undefined,{maximumFractionDigits:e.d??1}); return e.lo===e.hi?f(e.lo)+(e.unit?' '+e.unit:''):`${f(e.lo)}–${f(e.hi)}${e.unit?' '+e.unit:''}`; };
+const normTxt=n=>n?`normal ${n.min}–${n.max}${n.cond?' ('+COND_TXT[n.cond]+')':''}`:'';
+function renderAlarms(){
+  const bar=$('alarmBar'), act=[...AL.cur.values()].filter(e=>!e.pending&&e.active&&e.kind!=='normal'&&!e.hidden)
+    .sort((a,b)=>(b.sev==='bad')-(a.sev==='bad')||a.start-b.start);
+  const show=alExpand?act:act.slice(0,2);
+  bar.style.display=act.length?'':'none';
+  bar.innerHTML=show.map(e=>`<div class="al ${e.sev}" data-id="${e.id}"><span class="ai">${e.sev==='bad'?'⛔':'⚠'}</span><span class="at"><b>${esc(e.title)}</b>${isNum(e.v)?' · '+esc(alVal(e)):''}${e.detail?`<span class="ad"> · ${esc(e.detail)}</span>`:''}</span><span class="as">since ${hhmm(e.start)}</span><button class="icon ah" data-hide="${e.id}" title="Hide until it clears and comes back">✕</button></div>`).join('')
+    + (act.length>2?`<button class="alMore">${alExpand?'Show fewer':`+${act.length-2} more`}</button>`:'');
+  // list at the end of the page
+  const L=AL.log.slice().sort((a,b)=>(b.active-a.active)||b.start-a.start);
+  $('alarmList').innerHTML=!L.length?'<div class="meta">No alarms this trip.</div>':
+    `<table class="xt alt"><thead><tr><th></th><th>What</th><th>From</th><th>To</th><th>Values</th><th>Notes</th></tr></thead><tbody>`+
+    L.map(e=>{ const kind=e.kind==='normal'?'⚠ out of normal':e.kind==='fault'?'fault':e.kind==='conn'?'connection':e.sev==='bad'?'limit (red)':'limit (orange)';
+      return `<tr class="${e.active?'on':''}"><td><span class="aldot ${e.kind==='normal'?'norm':e.sev}"></span></td><td><b>${esc(e.title)}</b><div class="meta">${kind}${e.active?(e.hidden?' · active, hidden':' · active'):''}</div></td><td>${hhmm(e.start)}</td><td>${e.active?'—':hhmm(e.end)+(e.why?`<div class="meta">${esc(e.why)}</div>`:'')}</td><td>${esc(alRange(e))}</td><td class="meta">${esc([e.kind==='normal'?normTxt(e.norm):'',e.detail].filter(Boolean).join(' · '))}</td></tr>`; }).join('')+'</tbody></table>';
+  const nAct=AL.log.filter(e=>e.active).length; $('alarmCount').textContent=AL.log.length?`${nAct} active · ${AL.log.length} this trip`:'';
+}
+$('alarmBar').addEventListener('click',e=>{
+  const h=e.target.closest('[data-hide]'); if(h){ const ev=AL.log.find(x=>x.id===h.dataset.hide); if(ev){ ev.hidden=true; alSave(); } renderAlarms(); return; }
+  if(e.target.closest('.alMore')){ alExpand=!alExpand; renderAlarms(); }
+});
+function alarmsText(){
+  return AL.log.map(e=>`${hhmm(e.start)}–${e.active?'now':hhmm(e.end)} ${e.kind==='normal'?'[out of normal]':'['+e.kind+(e.kind==='limit'?' '+e.sev:'')+']'} ${e.title}${isNum(e.lo)?' '+alRange(e):''}${e.kind==='normal'?' ('+normTxt(e.norm)+')':''}${e.detail?' — '+e.detail:''}${e.hidden&&e.active?' (hidden)':''}`).join('\n');
+}
+$('btnAlarmCopy').onclick=()=>copyText(alarmsText()||'No alarms this trip.');
+// widget mark for "out of normal"
+function normMark(w){ const e=AL.cur.get('n:'+w.id); return e&&!e.pending&&e.active?e:null; }
 
 // ---------- settings drawer, debug view, order, variation colours, themes ----------
 const openDrawer=()=>document.body.classList.add('drawer'), closeDrawer=()=>document.body.classList.remove('drawer');
@@ -1870,7 +2015,7 @@ function setDebug(on){ document.body.classList.toggle('debug',on); $('optDebug')
 $('optDebug').onchange=e=>setDebug(e.target.checked);
 $('optDyn').onchange=$('optFixed').onchange=()=>{ store.set('obdOrder',$('optDyn').checked?'dynamic':'fixed'); lastSort=0; driveRender(true); };
 $('optVar').onchange=e=>{ store.set('obdVar',e.target.checked); document.body.classList.toggle('novar',!e.target.checked); };
-$('btnNewTrip').onclick=()=>{ if(confirm('Start a new trip? Min / max values are reset.')) newTrip(); };
+$('btnNewTrip').onclick=()=>{ if(confirm('Start a new trip? Min / max values and ended alarms are reset.')) newTrip(); };
 $('themeSel').innerHTML=THEMES.map(([id,n])=>`<option value="${id}">${n}</option>`).join('');
 function applyTheme(id){
   if(!THEMES.some(t=>t[0]===id)) id='dark';
