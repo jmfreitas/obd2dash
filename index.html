@@ -15,8 +15,16 @@
 :root{
   --bg:#0b0d10; --panel:#14181d; --panel2:#1b2027; --line:#262d36;
   --text:#e8edf2; --dim:#7d8894; --accent:#1c69d4; --accent2:#4fa3ff;
-  --ok:#2ecc71; --warn:#f5a623; --bad:#ff4d4f;
+  --ok:#2ecc71; --warn:#f5a623; --bad:#ff4d4f; --hot:#4fa3ff; --onAccent:#fff;
 }
+/* colour themes: only palettes, no brand marks */
+html[data-theme="light"]{--bg:#eef1f4;--panel:#fff;--panel2:#e6eaef;--line:#cfd6de;--text:#111821;--dim:#5b6672;--accent:#1c69d4;--accent2:#1c69d4;--ok:#1e8e4d;--warn:#b86e00;--bad:#d0302f;--hot:#1c69d4;--onAccent:#fff}
+html[data-theme="bmw"]{--bg:#090b0f;--panel:#11151c;--panel2:#19202a;--line:#253041;--text:#f2f5f8;--dim:#8a96a8;--accent:#16588e;--accent2:#81c4ff;--ok:#2ecc71;--warn:#f5a623;--bad:#e7222e;--hot:#81c4ff;--onAccent:#fff}
+html[data-theme="duster"]{--bg:#1a1813;--panel:#24211a;--panel2:#2e2a21;--line:#3d382c;--text:#f1ece0;--dim:#a59c86;--accent:#c4621f;--accent2:#e8893a;--ok:#7fb36a;--warn:#f0b429;--bad:#e0533d;--hot:#e8893a;--onAccent:#fff}
+html[data-theme="offroad"]{--bg:#1f2219;--panel:#292d21;--panel2:#323729;--line:#4a5138;--text:#f3f0dc;--dim:#b5b292;--accent:#6b7a2a;--accent2:#c8d46a;--ok:#9fd86b;--warn:#ffbf47;--bad:#ff6b4a;--hot:#c8d46a;--onAccent:#fff}
+html[data-theme="night"]{--bg:#000;--panel:#0c0404;--panel2:#150707;--line:#2a0f0f;--text:#ff6b5b;--dim:#9c4238;--accent:#8e1b14;--accent2:#ff6b5b;--ok:#d9775a;--warn:#ffb000;--bad:#ff2a1a;--hot:#ff6b5b;--onAccent:#ffd9d4}
+html[data-theme="contrast"]{--bg:#000;--panel:#000;--panel2:#141414;--line:#fff;--text:#fff;--dim:#e0e0e0;--accent:#ffd400;--accent2:#ffd400;--ok:#00ff6a;--warn:#ffd400;--bad:#ff3b3b;--hot:#ffd400;--onAccent:#000}
+html[data-theme="offroad"] .w,html[data-theme="contrast"] .w{border-width:2px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
@@ -25,7 +33,7 @@ header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px
 .brand .stripe i{width:5px;height:14px;display:block}
 button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
 button:hover{border-color:var(--accent2)}
-button.primary{background:var(--accent);border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--onAccent)}
 button.danger{border-color:#5a2326;color:#ff8a8c}
 button:disabled{opacity:.4;cursor:default}
 input,select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:13px ui-monospace,Menlo,Consolas,monospace;min-width:0}
@@ -97,28 +105,90 @@ details summary{cursor:pointer;color:var(--dim)}
 #info,#xout,#log,#dtcs,#regenEvents{padding-right:72px}
 .ev time{font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--dim)}
 @media (max-width:600px){ .gauge .val{font-size:38px} header{padding:10px} }
+/* ---- drive view ---- */
+header .hdrBtns{display:flex;gap:8px;align-items:center}
+header{flex-wrap:nowrap} .brand{min-width:0;overflow:hidden} #brandName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:600px){ header{gap:6px} #brandName{font-size:14px} #btnQuick{padding:8px 10px} }
+button.icon{width:38px;height:38px;padding:0;font-size:18px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+body:not(.debug) main > :not(#drive){display:none !important}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{border-radius:99px;padding:7px 13px;background:var(--panel2);border:1px solid var(--line);color:var(--dim);font-size:13px}
+.chip.on{background:var(--accent);border-color:var(--accent);color:var(--onAccent)}
+.chip.all{border-style:dashed}
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.w{position:relative;background:var(--panel);border:1px solid color-mix(in srgb,var(--hot) calc(var(--lvl,0)*100%),var(--line));border-radius:14px;padding:12px 14px;
+   box-shadow:0 0 calc(var(--lvl,0)*18px) color-mix(in srgb,var(--hot) calc(var(--lvl,0)*55%),transparent);transition:border-color .8s,box-shadow .8s;user-select:none;min-width:0}
+body.novar .w{--lvl:0 !important}
+.w .wl{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em;display:flex;justify-content:space-between;gap:6px}
+.w .wl .pin{display:none} .w.pinned .wl .pin{display:inline}
+.w .wv{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w .wv small{font-size:14px;color:var(--dim);font-weight:400;margin-left:4px}
+.w .wv.txt{font-size:22px;white-space:normal}
+.w .wsub{font-size:11px;color:var(--dim);margin-top:2px;min-height:0}
+.w .wmm{font-size:12px;color:var(--dim);margin-top:4px;font-variant-numeric:tabular-nums}
+.w.big{grid-column:span 2} .w.big .wv{font-size:58px}
+.w .bar{height:6px;border-radius:3px;background:var(--panel2);margin-top:9px;position:relative}
+.w .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--accent2);width:0}
+.w .bar b{position:absolute;top:-3px;width:2px;height:12px;background:var(--dim);display:none}
+.w.warn{border-color:var(--warn)} .w.warn .wv{color:var(--warn)}
+.w.bad{border-color:var(--bad)} .w.bad .wv{color:var(--bad)}
+.w.on .wv{color:var(--warn)}
+.w.na .wv{color:var(--dim)}
+#driveHint{margin-top:10px}
+#drawerBg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:40}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(390px,94vw);background:var(--panel);border-left:1px solid var(--line);z-index:41;overflow:auto;padding:16px;
+   transform:translateX(105%);transition:transform .25s;display:flex;flex-direction:column;gap:10px}
+body.drawer #drawer{transform:none} body.drawer #drawerBg{display:block}
+#drawer h4{margin:10px 0 0;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);font-weight:600}
+#drawer .stack{display:flex;flex-direction:column;gap:8px} #drawer .stack > *{width:100%}
+#drawer .wifi{display:flex} #drawer .wifi input{flex:1}
+#drawer label.opt{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer}
+#drawer label.opt input{margin-top:3px}
 </style>
 </head>
 <body>
 <div id="updBar"><span id="updTxt">A new version of the dashboard is ready.</span><button id="updReload" class="primary">Reload now</button><button id="updLater">Later</button></div>
 <header>
   <div class="brand"><span class="stripe"><i style="background:#81c4ff"></i><i style="background:#16588e"></i><i style="background:#e7222e"></i></span><span id="brandName">118d OBD Dash</span></div>
+  <span id="status" class="pill">Disconnected</span>
+  <div class="hdrBtns"><button id="btnQuick" class="primary" title="Connect with the last method used (choose it in Settings)">Connect</button><button id="btnTheme" class="icon" title="Colour theme">◐</button><button id="btnGear" class="icon" title="Settings">⚙</button></div>
+</header>
+<div id="drawerBg"></div>
+<aside id="drawer" aria-label="Settings">
+  <div class="row" style="justify-content:space-between"><h3 style="margin:0">Settings</h3><button id="btnDrawerClose" class="icon" title="Close">✕</button></div>
+  <h4>Vehicle</h4>
   <select id="car" title="Your car — sets module list and DPF method">
     <option value="e87">BMW E87 118d · N47 (2007–2011)</option>
     <option value="j10">Nissan Qashqai J10 1.5 dCi · K9K (2007–2013)</option>
     <option value="dus2">Dacia Duster II 1.0 TCe LPG · H4D (2021)</option>
   </select>
-  <span id="status" class="pill">Disconnected</span>
-  <button id="btnBle" class="primary" title="For BLE / Bluetooth 4.0 adapters (Android, Mac, Windows Chrome)">Connect Bluetooth LE</button>
-  <button id="btnSerial" title="For classic Bluetooth (paired, COM port) or USB adapters — desktop Chrome/Edge">Connect Serial / Classic BT</button>
-  <span class="wifi"><input id="wifiTarget" value="auto" title="Wi-Fi adapter address: auto, or e.g. 192.168.0.10:35000" style="width:120px"><button id="btnWifi" title="For Wi-Fi adapters — needs the bmwdash bridge running on this device">Connect Wi-Fi</button></span>
-  <button id="btnDemo">Demo</button>
-  <button id="btnStop" disabled>Disconnect</button>
-</header>
+  <h4>Connection</h4>
+  <div class="stack">
+    <span class="wifi"><input id="wifiTarget" value="auto" title="Wi-Fi adapter address: auto, or e.g. 192.168.0.10:35000" style="width:120px"><button id="btnWifi" title="For Wi-Fi adapters — needs the bmwdash bridge running on this device">Connect Wi-Fi</button></span>
+    <button id="btnBle" title="For BLE / Bluetooth 4.0 adapters (Android, Mac, Windows Chrome)">Connect Bluetooth LE</button>
+    <button id="btnSerial" title="For classic Bluetooth (paired, COM port) or USB adapters — desktop Chrome/Edge">Connect Serial / Classic BT</button>
+    <button id="btnDemo">Demo (simulated car)</button>
+    <button id="btnStop" disabled>Disconnect</button>
+  </div>
+  <div class="meta" id="info">Adapter: — · Protocol: — · VIN: —</div>
+  <h4>Display</h4>
+  <label class="opt"><input type="radio" name="wOrder" value="dynamic" id="optDyn"><span>Dynamic order<br><span class="meta">what changes most moves to the front</span></span></label>
+  <label class="opt"><input type="radio" name="wOrder" value="fixed" id="optFixed"><span>Fixed order</span></label>
+  <label class="opt"><input type="checkbox" id="optVar"><span>Colour widgets by how much they change<br><span class="meta">warnings stay orange / red</span></span></label>
+  <label class="opt">Theme <select id="themeSel" style="margin-left:auto"></select></label>
+  <button id="btnNewTrip">New trip · reset min / max</button>
+  <div class="meta">Double-tap a widget to pin it at the front.</div>
+  <label class="opt"><input type="checkbox" id="optDebug"><span>Debug view<br><span class="meta">all panels: gauges, DPF signals, fault codes, scan, console, logs, CSV</span></span></label>
+  <h4>App</h4>
+  <div class="meta" id="appBox" style="display:none"></div>
+</aside>
 
 <main>
-  <div class="meta" id="info">Adapter: — · Protocol: — · VIN: —</div>
-  <div class="meta" id="appBox" style="display:none"></div>
+  <section id="drive">
+    <div id="chips" class="chips"></div>
+    <div id="wgrid" class="wgrid"></div>
+    <div class="meta" id="driveHint"></div>
+  </section>
 
   <section class="gauges">
     <div class="card"><h3>Speed</h3><div class="gauge" id="gSpeed"></div></div>
@@ -475,6 +545,7 @@ function applyProfile(){
   gRpm=makeGauge($('gRpm'),p.rpmMax||6000,p.rpmMax?p.rpmMax/500:12,'rpm · ×1000 on dial',p.rpmRed||4500);
   bmwChecked=false; lastCra=null; lastSh=null; fuelNow=null; hist=[];
   buildDpfTiles(); resetBmwWatch(); $('scan').innerHTML=''; $('scanFind').innerHTML='';
+  driveProfile();
 }
 try{ const c=localStorage.getItem('obdCar'); if(c&&CARS[c]) $('car').value=c; }catch(e){}
 $('car').onchange=()=>{ try{localStorage.setItem('obdCar',$('car').value)}catch(e){} applyProfile(); };
@@ -1517,7 +1588,7 @@ async function start(make){
     for(const k in state) delete state[k]; for(const k in stateTs) delete stateTs[k]; trimAcc={}; fuelNow=null;
     running=true; setStatus('Live','on'); toggle(true); updateRegen();
     try{ navigator.wakeLock && (window._wl=await navigator.wakeLock.request('screen')); }catch(e){}
-    loop();
+    loop(); driveOnConnect();
   }catch(e){ console.error(e); setStatus(e.message||String(e),'err'); if(elm) elm.tr.close(); elm=null; toggle(false); }
 }
 async function stop(){ running=false; setWatching(false); if(elm) await elm.tr.close(); elm=null; toggle(false); if(!$('status').classList.contains('err')) setStatus('Disconnected'); try{window._wl&&window._wl.release()}catch(e){} }
@@ -1584,7 +1655,7 @@ $('btnReport').onclick=async()=>{
   const sec=(t,id)=>{ const s=$(id).innerText.trim(); return s?`### ${t}\n${s}\n`:''; };
   const log=$('log').textContent.trim().split('\n').slice(-300).join('\n');
   const txt=[`OBD dash report · ${new Date().toISOString()} · car setting: ${$('car').selectedOptions[0].text}`,
-    sec('Connection','info'), sec('Check adapter / console','xout'), sec('Module scan','scan'), sec('Module search','scanFind'), P().fuel?sec('Fault codes (standard OBD)','dtcs')+Object.entries(state).filter(([,v])=>v!=null&&!isNaN(v)).map(([k,v])=>k+'='+(+v.toFixed(3))).join(' ')+'\n':'', `### Supported PIDs\n${[...supported].sort().join(' ')}\n`,
+    sec('Connection','info'), (()=>{ const t=tripText(); return t?`### Trip min / max (since ${new Date(tripStart).toLocaleString()})\n${t}\n`:''; })(), sec('Check adapter / console','xout'), sec('Module scan','scan'), sec('Module search','scanFind'), P().fuel?sec('Fault codes (standard OBD)','dtcs')+Object.entries(state).filter(([,v])=>v!=null&&!isNaN(v)).map(([k,v])=>k+'='+(+v.toFixed(3))).join(' ')+'\n':'', `### Supported PIDs\n${[...supported].sort().join(' ')}\n`,
     ...(P().fuel ? [sec('Fuel signals','fuelSignals'), sec('Fuel trims','trimTable'), sec('Petrol / LPG snapshots','snapOut'), bmw.list.length?`### Engine values\n${bmw.list.map(w=>`${w.src||w.label} · ${w.label}: ${w.err||(w.val?hexs(w.val):'—')} ${w.err?'':fmtScaled(w)}`).join('\n')}\n`:''] : [sec('DPF signals','regenSignals'), P().postClean?sec('After DPF cleaning','pcList')+sec('','pcFaults'):'']),
     log?`### Adapter traffic (last 300 lines)\n${log}`:''].filter(Boolean).join('\n');
   flash($('btnReport'), await copyText(txt));
@@ -1642,6 +1713,179 @@ if(swOk){
   setInterval(recheck,30*60000);
   renderWebBox();
 }
+// ================= Drive view: one widget list, labels, min / max, variation, dynamic order, themes =================
+const LABELS=['Speed','Engine','Temperatures','Turbo','Exhaust','DPF regen','Fuel / LPG','Electrical'];
+const PID_LBLS={coolant:['Temperatures','Engine'],oil:['Temperatures','Engine'],boost:['Turbo'],rail:['Engine'],load:['Engine'],lph:['Fuel / LPG'],cons:['Fuel / LPG'],
+  maf:['Engine','Turbo'],map:['Turbo'],dpfT:['Exhaust','DPF regen'],egt:['Exhaust'],dpfDp:['Exhaust','DPF regen'],exhP:['Exhaust','DPF regen'],boostAct:['Turbo'],boostCmd:['Turbo'],
+  wg:['Turbo'],torque:['Engine'],lamAct:['Fuel / LPG','Exhaust'],lamCmd:['Fuel / LPG'],catT:['Exhaust','Temperatures'],iat:['Temperatures','Turbo'],amb:['Temperatures'],
+  ecuV:['Electrical'],batt:['Electrical'],fuel:['Fuel / LPG'],throttle:['Engine'],timing:['Engine'],stft:['Fuel / LPG'],ltft:['Fuel / LPG'],baro:['Turbo'],odo:['Engine']};
+const TILE_LBLS={b_soot:['DPF regen'],b_backp:['DPF regen','Exhaust'],b_dp:['DPF regen','Exhaust'],b_temp:['DPF regen','Exhaust','Temperatures'],b_dist:['DPF regen'],b_avg:['DPF regen'],
+  b_count:['DPF regen'],b_oil:['Engine'],b_lpgP:['Fuel / LPG'],b_lpgT:['Fuel / LPG','Temperatures'],b_boost:['Turbo'],b_adapt:['Fuel / LPG'],b_inj:['Fuel / LPG','Engine'],b_mis:['Engine']};
+const W_RANGES={coolant:[40,120],oil:[40,140],load:[0,100],throttle:[0,100],fuel:[0,100]};
+const DEF_LABELS={e87:['Speed','Engine','DPF regen'],j10:['Speed','Engine','Temperatures'],dus2:['Speed','Engine','Fuel / LPG']};
+const THEMES=[['dark','Dark'],['light','Light'],['bmw','BMW-inspired'],['duster','Duster-inspired'],['offroad','Offroad'],['night','Night red'],['contrast','High contrast']];
+const store={ get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} } };
+const isNum=v=>v!=null&&!isNaN(v);
+let WIDGETS=[], wEls={}, wStats={}, wOrder=[], lastSort=0, lastTick=0, tripStart=Date.now(), tripSaved=0;
+let activeLabels=[], pins=new Set();
+
+function buildWidgets(){
+  const p=P(), pet=!!p.fuel, W=[];
+  W.push({id:'speed',title:'Speed',u:'km/h',labels:['Speed'],big:1,d:0,rng:[0,200],get:()=>state.speed});
+  W.push({id:'rpm',title:'Engine RPM',u:'rpm',labels:['Speed','Engine'],big:1,d:0,rng:[0,p.rpmMax||6000],warnAt:p.rpmRed||4500,get:()=>state.rpm});
+  if(pet) W.push({id:'fuelMode',title:'Fuel now',labels:['Fuel / LPG'],text:()=>fuelNow==='lpg'?'LPG':fuelNow==='petrol'?'Petrol':null,on:()=>false,sub:()=>fuelSrc||''});
+  else W.push({id:'regen',title:'DPF regeneration',labels:['DPF regen','Exhaust'],text:()=>regenNow===true?'Regenerating':regenNow===false?'Not regenerating':null,on:()=>regenNow===true,sub:()=>regenSrc?'from '+regenSrc:''});
+  if(!pet) W[W.length-1].sub2=()=>watching?'waiting for engine-module data':'needs engine-module reading';
+  for(const t of p.tiles) W.push({id:t.id,title:t.lbl,u:t.u,labels:TILE_LBLS[t.id]||['Engine'],ecu:1,d:t.d??(t.u==='g'||t.u==='%'?1:0),sign:t.sign,tile:t});
+  for(const k of TILE_ORDER){ const d=tileDefs[k]; if(!d||d.only&&d.only!==p.fuel) continue;
+    W.push({id:'p_'+k,key:k,title:pet&&PF_LBL[k]?PF_LBL[k]:d.lbl,u:d.u,labels:PID_LBLS[k]||['Engine'],d:d.d,pid:d.pid,rng:W_RANGES[k],def:d,get:()=>state[k]}); }
+  WIDGETS=W;
+}
+// current value of a widget: {v (number) | t (text), cls, sub}
+function wRead(w){
+  if(w.text){ const t=w.text(); return {t, cls:w.on()?'on':'', sub:t==null?(w.sub2?w.sub2():''):w.sub()}; }
+  if(w.tile){ const tiles=P().tiles, byTile=t=>bmw.list.find(t.find);
+    const get=k=>{ const t=tiles.find(x=>x.key===k); const x=t?byTile(t):bmw.list.find(y=>y.role===k); return wVal(x); };
+    const v=wVal(byTile(w.tile)); if(!isNum(v)) return {v:null};
+    const j=w.tile.judge?w.tile.judge(v,get):null; return {v, cls:j&&j.cls||'', sub:j&&j.sub!=null?j.sub:w.tile.sub||''}; }
+  const v=w.get(); if(!isNum(v)) return {v:null};
+  let cls=''; if(w.def){ if(w.def.bad&&w.def.bad(v)) cls='bad'; else if(w.def.warn&&!(w.key==='dpfT'&&P().fuel)&&w.def.warn(v)) cls='warn'; }
+  if(w.warnAt&&v>=w.warnAt) cls='warn';
+  return {v, cls, sub:''};
+}
+function wAvailable(w){
+  if(!w.pid) return true;
+  if(!supported.size) return !running && TILES_MAIN.includes(w.key);           // before connecting: a sensible default set
+  const alt=w.key==='lph'||w.key==='cons'?'9D':null;
+  return supported.has(w.pid)||!!(alt&&pidOn(alt));
+}
+const wVisible=w=>pins.has(w.id) || (wAvailable(w) && w.labels.some(l=>activeLabels.includes(l)));
+const fmtNum=(w,v)=>(w.sign&&v>0?'+':'')+v.toLocaleString(undefined,{minimumFractionDigits:w.d??0,maximumFractionDigits:w.d??0});
+
+function driveProfile(){
+  buildWidgets(); wEls={}; $('wgrid').innerHTML='';
+  activeLabels=store.get('obdLabels_'+curCar(), DEF_LABELS[curCar()]||['Speed','Engine']);
+  pins=new Set(store.get('obdPins_'+curCar(), []));
+  const saved=(()=>{ try{ return JSON.parse(sessionStorage.getItem('obdTrip')||'null'); }catch(e){ return null; } })();
+  if(saved&&saved.car===curCar()){ wStats=saved.stats||{}; tripStart=saved.start||Date.now(); } else { wStats={}; tripStart=Date.now(); }
+  wOrder=WIDGETS.map(w=>w.id); lastSort=0;
+  renderChips(); driveRender(true);
+}
+function renderChips(){
+  const have=LABELS.filter(l=>WIDGETS.some(w=>w.labels.includes(l)&&wAvailable(w)));
+  const all=have.length&&have.every(l=>activeLabels.includes(l));
+  $('chips').innerHTML=have.map(l=>`<button class="chip${activeLabels.includes(l)?' on':''}" data-l="${esc(l)}">${esc(l)}</button>`).join('')+`<button class="chip all${all?' on':''}" data-l="*">All</button>`;
+}
+$('chips').addEventListener('click',e=>{
+  const b=e.target.closest('.chip'); if(!b) return; const l=b.dataset.l;
+  const have=LABELS.filter(x=>WIDGETS.some(w=>w.labels.includes(x)&&wAvailable(w)));
+  if(l==='*') activeLabels = have.every(x=>activeLabels.includes(x)) ? [] : have.slice();
+  else activeLabels = activeLabels.includes(l) ? activeLabels.filter(x=>x!==l) : [...activeLabels, l];
+  store.set('obdLabels_'+curCar(), activeLabels); renderChips(); driveRender(true);
+});
+$('wgrid').addEventListener('dblclick',e=>{
+  const el=e.target.closest('.w'); if(!el) return; const id=el.dataset.id;
+  pins.has(id)?pins.delete(id):pins.add(id); store.set('obdPins_'+curCar(), [...pins]); lastSort=0; driveRender(true);
+});
+
+function wEl(w){
+  if(wEls[w.id]) return wEls[w.id];
+  const el=document.createElement('div'); el.className='w'+(w.big?' big':''); el.dataset.id=w.id;
+  el.innerHTML=`<div class="wl"><span>${esc(w.title)}</span><span class="pin" title="pinned">📌</span></div><div class="wv">—</div><div class="wsub"></div><div class="wmm"></div>`+(w.rng?'<div class="bar"><i></i><b class="mn"></b><b class="mx"></b></div>':'');
+  return wEls[w.id]=el;
+}
+// variation: exponential average of how fast the value moves, as a share of its range per second (≈10 s memory)
+function wTrack(w,r,now){
+  const st=wStats[w.id]||(wStats[w.id]={min:null,max:null,ema:0,prev:null,pt:0});
+  const dt=st.pt?Math.min(5,(now-st.pt)/1000):0; st.pt=now;
+  if(r.t!==undefined){ if(dt&&st.prev!==null&&r.t!==st.prev) st.ema=1; else if(dt) st.ema*=Math.exp(-dt/10); st.prev=r.t; return; }
+  if(!isNum(r.v)){ if(dt) st.ema*=Math.exp(-dt/10); return; }
+  st.min=st.min==null?r.v:Math.min(st.min,r.v); st.max=st.max==null?r.v:Math.max(st.max,r.v);
+  if(dt&&st.prev!=null&&isNum(st.prev)){
+    const span=w.rng?w.rng[1]-w.rng[0]:Math.max((st.max-st.min)||0,Math.abs(r.v)*0.5,1);
+    const inst=Math.abs(r.v-st.prev)/span/dt, a=1-Math.exp(-dt/10);
+    st.ema=st.ema*(1-a)+inst*a;
+  }
+  st.prev=r.v;
+}
+const wLevel=id=>{ const st=wStats[id]; if(!st) return 0; return Math.max(0,Math.min(1,st.ema/0.07)); };
+
+function driveRender(force){
+  const now=Date.now();
+  $('btnQuick').textContent=running?'Disconnect':'Connect'; $('btnQuick').classList.toggle('primary',!running);
+  if(!force&&now-lastTick<400) return; lastTick=now;
+  const vis=WIDGETS.filter(wVisible), grid=$('wgrid');
+  for(const w of WIDGETS){ const r=wRead(w); w._r=r; if(running) wTrack(w,r,now); }
+  // order: pinned first; dynamic = most change first, re-sorted every 5 s, in coarse steps so small differences don't shuffle
+  const dyn=store.get('obdOrder','dynamic')==='dynamic';
+  if(force||now-lastSort>5000){
+    lastSort=now; const pos=Object.fromEntries(wOrder.map((id,i)=>[id,i])), base=Object.fromEntries(WIDGETS.map((w,i)=>[w.id,i]));
+    wOrder=WIDGETS.map(w=>w.id).sort((a,b)=>(pins.has(b)-pins.has(a)) || (dyn?Math.round(wLevel(b)*6)-Math.round(wLevel(a)*6):0) || ((dyn?pos[a]:base[a])-(dyn?pos[b]:base[b])));
+    const want=wOrder.map(id=>WIDGETS.find(w=>w.id===id)).filter(w=>vis.includes(w)).map(wEl);
+    const same=want.length===grid.children.length&&want.every((el,i)=>grid.children[i]===el);
+    if(!same){
+      const before=new Map([...grid.children].map(el=>[el,el.getBoundingClientRect()]));
+      grid.replaceChildren(...want);
+      for(const el of want){ const b=before.get(el); if(!b||!el.animate) continue; const a=el.getBoundingClientRect(), dx=b.left-a.left, dy=b.top-a.top;
+        if(dx||dy) el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:450,easing:'ease-out'}); }
+    }
+  }
+  for(const w of vis){
+    const el=wEl(w), r=w._r||{}, st=wStats[w.id]||{}, v=r.v, vEl=el.querySelector('.wv');
+    el.classList.toggle('pinned',pins.has(w.id));
+    el.className='w'+(w.big?' big':'')+(pins.has(w.id)?' pinned':'')+(r.cls?' '+r.cls:'')+((w.text?r.t==null:!isNum(v))?' na':'');
+    el.style.setProperty('--lvl', running?wLevel(w.id).toFixed(2):0);
+    if(w.text){ vEl.className='wv txt'; vEl.textContent=r.t==null?'—':r.t; }
+    else vEl.innerHTML=(isNum(v)?fmtNum(w,v):'—')+(w.u?`<small>${esc(w.u)}</small>`:'');
+    el.querySelector('.wsub').textContent=r.sub||'';
+    el.querySelector('.wmm').textContent=!w.text&&isNum(st.min)?`▼ ${fmtNum(w,st.min)}  ·  ▲ ${fmtNum(w,st.max)}`:'';
+    if(w.rng){ const pct=x=>Math.max(0,Math.min(100,(x-w.rng[0])/(w.rng[1]-w.rng[0])*100)), bar=el.querySelector('.bar');
+      bar.querySelector('i').style.width=(isNum(v)?pct(v):0)+'%';
+      for(const [c,x] of [['mn',st.min],['mx',st.max]]){ const b=bar.querySelector('.'+c); b.style.display=isNum(x)?'block':'none'; if(isNum(x)) b.style.left=`calc(${pct(x)}% - 1px)`; } }
+  }
+  const needEcu=vis.some(w=>w.ecu);
+  $('driveHint').textContent=!vis.length?'Pick one or more labels above.':!running?'Not connected — press Connect at the top, or choose how to connect in Settings (⚙).'
+    :needEcu&&!watching?`Engine-module values: turn on “${watchLabel()}” (Debug view) or reconnect.`:'';
+  if(running&&now-tripSaved>5000){ tripSaved=now; try{ sessionStorage.setItem('obdTrip',JSON.stringify({car:curCar(),start:tripStart,stats:Object.fromEntries(Object.entries(wStats).map(([k,x])=>[k,{min:x.min,max:x.max,ema:0,prev:null,pt:0}]))})); }catch(e){} }
+}
+setInterval(()=>driveRender(false),500);
+
+function newTrip(){ wStats={}; tripStart=Date.now(); try{ sessionStorage.removeItem('obdTrip'); }catch(e){} driveRender(true); }
+function driveOnConnect(){
+  if(Date.now()-tripStart>30*60000 && !Object.keys(wStats).length) tripStart=Date.now();
+  renderChips(); driveRender(true);
+  // engine-module widgets need the watch loop: start it once the connection has settled
+  setTimeout(()=>{ if(running&&!watching&&WIDGETS.filter(wVisible).some(w=>w.ecu)) setWatching(true); },4000);
+}
+function tripText(){
+  return WIDGETS.filter(w=>!w.text&&wStats[w.id]&&isNum(wStats[w.id].min)).map(w=>`${w.title}: min ${fmtNum(w,wStats[w.id].min)} · max ${fmtNum(w,wStats[w.id].max)} ${w.u||''}`).join('\n');
+}
+
+// ---------- settings drawer, debug view, order, variation colours, themes ----------
+const openDrawer=()=>document.body.classList.add('drawer'), closeDrawer=()=>document.body.classList.remove('drawer');
+$('btnGear').onclick=openDrawer; $('btnDrawerClose').onclick=closeDrawer; $('drawerBg').onclick=closeDrawer;
+for(const n of ['Wifi','Ble','Serial','Demo']) $('btn'+n).addEventListener('click',()=>{ store.set('obdLastT',n); closeDrawer(); });
+$('btnQuick').onclick=()=>{ if(running) return stop(); const t=store.get('obdLastT',null); if(t&&$('btn'+t)) $('btn'+t).click(); else openDrawer(); };
+function setDebug(on){ document.body.classList.toggle('debug',on); $('optDebug').checked=on; store.set('obdDebug',on); if(on) setTimeout(drawChart,50); }
+$('optDebug').onchange=e=>setDebug(e.target.checked);
+$('optDyn').onchange=$('optFixed').onchange=()=>{ store.set('obdOrder',$('optDyn').checked?'dynamic':'fixed'); lastSort=0; driveRender(true); };
+$('optVar').onchange=e=>{ store.set('obdVar',e.target.checked); document.body.classList.toggle('novar',!e.target.checked); };
+$('btnNewTrip').onclick=()=>{ if(confirm('Start a new trip? Min / max values are reset.')) newTrip(); };
+$('themeSel').innerHTML=THEMES.map(([id,n])=>`<option value="${id}">${n}</option>`).join('');
+function applyTheme(id){
+  if(!THEMES.some(t=>t[0]===id)) id='dark';
+  document.documentElement.dataset.theme=id; $('themeSel').value=id; store.set('obdTheme',id);
+  $('btnTheme').title='Colour theme: '+THEMES.find(t=>t[0]===id)[1]+' (tap for the next one)';
+  const m=document.querySelector('meta[name=theme-color]'); if(m) m.content=getComputedStyle(document.documentElement).getPropertyValue('--panel').trim()||'#14181d';
+  if(document.body.classList.contains('debug')) drawChart();
+}
+$('themeSel').onchange=e=>applyTheme(e.target.value);
+$('btnTheme').onclick=()=>{ const i=THEMES.findIndex(t=>t[0]===document.documentElement.dataset.theme); applyTheme(THEMES[(i+1)%THEMES.length][0]); };
+applyTheme(store.get('obdTheme','dark'));
+setDebug(!!store.get('obdDebug',false));
+(store.get('obdOrder','dynamic')==='dynamic'?$('optDyn'):$('optFixed')).checked=true;
+$('optVar').checked=store.get('obdVar',true); document.body.classList.toggle('novar',!$('optVar').checked);
+
 applyProfile(); renderSnaps(); updateRegen();
 addEventListener('resize',drawChart); drawChart();
 </script>
